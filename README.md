@@ -1,0 +1,143 @@
+# STH Logistics (temporary replacement for the Excel sheets)
+
+React screens, FastAPI backend, SQLite database. No login: anyone on the office network can add, change and delete, so keep it inside the office network.
+
+## Run
+
+**First time on a computer:** install Python 3.12 (tick "Add to PATH") and Node.js LTS, then double-click `setup.bat`. It needs internet. Wait for "Setup finished".
+
+**Every time after that:** double-click `start.bat` and keep its window open. Open `http://localhost:8050`, or `http://<this-computer's-ip>:8050` from another computer. If other computers cannot connect, allow Python through Windows Firewall for private networks.
+
+Run `setup.bat` again after anything in the code is changed, including the message contacts. It does not touch your data.
+
+## Dashboard
+
+The first screen: money and where it went, work still open (each line opens the screen where it is done), today's driver attendance, and vehicles total against allocated for any day.
+
+- **Given to teams** comes from the Action Plan (numbers of vehicles, not particular ones) for teams present that day.
+- **On guest trips** counts the different cars entered on that day's arrivals and departures.
+- **Free** = total − given to teams − on guest trips.
+- **PO without detail** in the spending chart is old POs that have no expense lines.
+
+## Demo Sessions
+
+One line for each demo, with its vehicle and driver. The pickup time is filled in as 1 hour before the start and can be changed.
+
+- A row is highlighted if it has no vehicle or driver, if the vehicle or driver is also on another demo or guest trip within 2 hours, or if the driver is marked absent or on leave. It can still be saved.
+- **Message** (once a driver is chosen) writes all that driver's demos of the day for WhatsApp. On a cancelled demo it writes a cancellation for that one. You press send yourself.
+- Cars on demos are not counted as free on the Dashboard.
+
+## Vehicle Register
+
+The paper tracking sheet for vehicles given to staff: date, name, vehicle, from, to, approx km, vehicle type (2W/4W, with a filter), an optional driver for a 4W (that driver is then busy too), taken and return time, vehicle status. A line with no return time shows **Not returned**; edit it when the vehicle comes back. If it is not back 1.5 hours after the taken time, the app shows a pop-up, again every hour; this works only while the app is open in a browser and the taken time is filled. The vehicle must be on the Vehicle Master screen first. These lines are not part of the blank-format import or the Dashboard counts.
+
+## Advances and POs
+
+Every payment comes out of an advance. The app counts each new expense, salary or rent payment against the oldest advance that covers it; there is nothing to choose. A PO pays nothing: it is the record given to the Store for accounting. Saving is allowed when the money runs out, with a warning that the balance is below zero.
+
+## PO printing and bill photos
+
+- **Expenses** screen: **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
+- **Expenses** screen: there is a filter for every column, and **Print expenses** prints the lines the filters show.
+- Both printouts are headed **Logistic PO Request**, carry no PO number, and list the expenses grouped by header, with a total for each header and a grand total. A filtered PO also prints its full total.
+- **Money** screen: **View** on a PO (it has the same filters) shows its expenses and for each header the count, quantity, amount, and the rate per L or kg (or the average). **Print PO** prints that; **Print PO with bills** adds each bill photo on its own page. Choose "Save as PDF" in the print window to get a file.
+- Photos are inside `sth.db`, so backups include them and grow with them. The Excel downloads do not include them. Deleting an expense deletes its photos for good.
+
+## Salary, hired vehicles and expense headers
+
+- **Attendance** screen has three tabs: **Mark attendance** (one day), **Month record** (every driver against every day; click a box to change it) and **Salary** (what is left to pay each driver and the payment record). Salary is tracked **only for drivers of Kind "New"**; Regular drivers are paid by the company. First set **Salary**, **Per** and **Count salary from** on the Drivers screen. One day is the daily salary, or monthly ÷ 30. Present = 1, Half day = ½; Leave, Absent and unmarked days are not paid.
+- **Vehicle Master** screen: **Hire and rent** to add a hired vehicle and its rent per day and to pay; **Month record** to mark **P** on each day it was present. Only P days are charged. One vehicle cannot have two hires on the same day.
+- **Pay** adds the expense for you. Paying less carries the rest over; paying more is taken off next time. Marks of paid days are closed. To undo a payment, delete its expense (latest first).
+- **Expense Header Master** screen: add, rename or switch off headers. Quantity is asked only where a unit (L or kg) is set.
+
+## Driver attendance
+
+On the **Attendance** screen the office marks each active driver Present, Half day, Leave or Absent. "Days worked" in the Driver attendance report counts a half day as 0.5. A driver with attendance cannot be deleted; untick **Active** instead.
+
+## Excel export
+
+- Every list: **Export to Excel** (follows the search and filters on screen).
+- Reports: one report, or the full report with every sheet.
+- **All data (backup)** on the Reports screen: every table in one file.
+
+## Backup
+
+The one file `backend/data/sth.db` is all the data. Each time the app starts, it copies that file to `backend/data/backups/`, one copy a day. An app left running for days makes no new copy, and the copies are on the same disk, so **also keep a copy on another computer**: stop the app and copy `sth.db`.
+
+**To restore:** stop the app, keep a copy of the present `sth.db` somewhere else, put the backup file in `backend/data/`, rename it to `sth.db`, and start the app. Everything entered after that backup is lost, including its history.
+
+The **All data (backup)** Excel download is for reading only. The app cannot restore from it.
+
+## First-time import
+
+While the app is empty, the Dashboard shows **Start here** with two buttons.
+
+1. **Download blank format**, and fill it in. Its **How to fill** sheet explains every column. Or use the old workbook, `STH Program 2026-27.xlsx`, with its layout unchanged.
+2. **Import from Excel**: choose the file and press **Check file**. Nothing is saved yet. Look at the row counts, dates and balance, and fix any error listed.
+3. Press **Import**. Everything is saved, or nothing.
+
+The box disappears once the app has data. Which advance paid an expense, attendance and history are not imported.
+
+To **replace** existing data there is no button, only this command:
+
+```bat
+cd backend
+.venv\Scripts\python import_excel.py "..\docs\supports\STH Program 2026-27.xlsx" --reset
+```
+
+`--reset` **deletes everything entered in the app** and imports the old workbook again, after saving a copy in `backend/data/backups/`. It does not read the blank format.
+
+POs or advances added only in the old dashboard are not in the workbook: enter them on the Money screen.
+
+## Money rule
+
+Balance in hand = advances − POs, as on the office sheet. Expenses not yet in a PO are shown as **Not billed yet** and are taken off the balance only when their PO is made. Use **Make PO** on the Expenses screen for expenses already entered. A change that takes the balance below zero is saved, with a warning.
+
+- Every expense can be edited or deleted, also one that is in a PO. The PO total then changes with it, and a PO with no expenses left is removed.
+- A PO that has expenses cannot have its amount or type typed over. Change the expenses instead.
+- Deleting a PO makes its expenses "not yet in a PO" again.
+
+A vehicle or driver that is still used somewhere cannot be deleted.
+
+## Long lists
+
+Lists and **Make PO** show 100 rows at a time, with **Show more** underneath. Totals, **Select all** and downloads still cover every matching row. Expenses and Money start with the newest date; guest lists start with the earliest. Click a heading to change the order.
+
+Dates are shown and typed as DD-MM-YYYY. The **«** button hides the side menu on a computer screen.
+
+## Advances
+
+The **Expenses** screen has two buttons at the top: **Expenses** and **Advances**. Advances shows every advance from Store with what is used and what is left. An expense counts against its advance even before its PO is made, and old POs without expense lines are not counted, so the amounts left do not add up to the balance in hand.
+
+## Vehicle Status and double booking
+
+**Vehicle Status** shows every vehicle on a chosen day: free, planned (guest trip or demo) or with staff (Vehicle Register, not returned).
+
+A vehicle or driver cannot be booked twice at the same date and time; a booking with no time takes the whole day. Two arrivals, or two departures, at the same time may share one car and driver. Cancelled and done bookings block nothing. A vehicle given out in the **Vehicle Register** cannot be booked from that date until its return time is filled. The register also refuses to give out a vehicle that someone else has, or that is booked that day.
+
+**Make PO** opens a list of every expense not yet in a PO, with **Select all**. The PO number is given automatically (PO-001, PO-002, …).
+
+## History
+
+Each entry has a **History** button showing its own changes. The **History** screen lists every add, edit and delete: when, what changed from what to what, and from which computer (its network address; there is no login, so no person's name). A deleted entry keeps all its values there, so it can be typed in again. There is no undo button.
+
+The app cannot edit or delete history. It is in the backup file and the "All data" download, and `--reset` import keeps it.
+
+## Change things
+
+| What | Where |
+|---|---|
+| Message heading and contact persons | `frontend/src/messageConfig.ts` |
+| Name and vehicle number corrections used by the import | `backend/corrections.py` |
+| Fields on a screen | `frontend/src/screens.ts` and `backend/models.py` (a new database field needs a fresh database) |
+| Expense headers | `backend/models.py` and `frontend/src/screens.ts` |
+
+## Tests
+
+```bat
+cd backend
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest tests
+```
+
+The browser tests (`tests/test_ui.py`) use Microsoft Edge and a temporary database, never your data. Build the screens first (`npm run build` in `frontend`, or run `setup.bat` once), otherwise they test the old build.
