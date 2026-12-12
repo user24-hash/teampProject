@@ -1,7 +1,5 @@
 /** Demo sessions: the warnings on a row and the WhatsApp message for the driver. */
-import { Row, showDate } from './api'
-
-const when = (demo: Row): string => demo.pickup_time || demo.start_time
+import { Row, todayIso } from './api'
 
 export function hourBefore(time: string): string {
   if (!time || time < '01:00') return ''
@@ -28,6 +26,24 @@ const clock = (time: string) => {
   return `${String(hour % 12 || 12).padStart(2, '0')}:${time.slice(3, 5)} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
+/** 2026-12-13 -> 13/12/2026 */
+const slashes = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
+
+/** TODAY or TOMORROW for those days, nothing for any other. */
+export function dayWord(iso: string, today = todayIso()): string {
+  if (iso === today) return 'TODAY'
+  const next = new Date(`${today}T12:00:00`)
+  next.setDate(next.getDate() + 1)
+  const tomorrow = [next.getFullYear(), next.getMonth() + 1, next.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+  return iso === tomorrow ? 'TOMORROW' : ''
+}
+
+/** EVENT / TOMORROW / Date - 13/12/2026: the event's own name first (Demo unless it says otherwise), the day word only for today and tomorrow, then the date. */
+export function heading(demo: Row, cancelled = false, today = todayIso()): string {
+  const event = String(demo.event_type || 'Demo').trim().toUpperCase()
+  return [cancelled ? `${event} CANCELLED` : event, dayWord(demo.date, today), `Date - ${slashes(demo.date)}`].filter(Boolean).join('\n')
+}
+
 function block(demo: Row, number: string, vehicles: Row[], driver?: Row): string {
   const vehicle = vehicles.find((v) => v.id === demo.vehicle_id)
   return [
@@ -42,12 +58,8 @@ function block(demo: Row, number: string, vehicles: Row[], driver?: Row): string
   ].filter(Boolean).join('\n')
 }
 
-/** All of this driver's demos of the day; for a cancelled demo, a message about that one only. */
-export function demoMessage(demo: Row, demos: Row[], vehicles: Row[], drivers: Row[]): string {
+/** The message for this one demo only (a cancelled one says so in its heading). */
+export function demoMessage(demo: Row, vehicles: Row[], drivers: Row[]): string {
   const driver = drivers.find((d) => d.id === demo.driver_id)
-  if (demo.status === 'Cancelled') return `DEMO CANCELLED - ${showDate(demo.date)}\n\n${block(demo, '', vehicles, driver)}`
-  const list = demos
-    .filter((d) => d.date === demo.date && d.driver_id === demo.driver_id && d.status !== 'Cancelled')
-    .sort((a, b) => when(a).localeCompare(when(b)) || a.id - b.id)
-  return [`DEMO - ${showDate(demo.date)}`, ...list.map((d, i) => block(d, `${i + 1}) `, vehicles, driver))].join('\n\n')
+  return [heading(demo, demo.status === 'Cancelled'), block(demo, '', vehicles, driver)].join('\n\n')
 }

@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { copyText, Row } from './api'
+import { useEffect, useState } from 'react'
+import { api, copyText, Row } from './api'
+import { Contact, phoneOf } from './contacts'
+import { demoMessage } from './demos'
+import { MESSAGE } from './messageConfig'
 import { driverMessage, guestMessage, Lang, whatsappLink } from './messages'
 import Modal from './Modal'
 
@@ -60,5 +63,44 @@ export default function MessageDialog({ trip, vehicle, driver, onClose }:
       </div>
       <p className="muted">You can edit the text before copying. The app does not send anything by itself.</p>
     </Modal>
+  )
+}
+
+/** The demo message for the driver, and the same text for the team person, the lead and the fixed people in messageConfig. */
+export function DemoMessages({ demo, vehicles, drivers }: { demo: Row; vehicles: Row[]; drivers: Row[] }) {
+  const driver = drivers.find((d) => d.id === demo.driver_id)
+  const text = demoMessage(demo, vehicles, drivers)
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [group, setGroup] = useState(text)
+  const [done, setDone] = useState('')
+  useEffect(() => {
+    api<Contact[]>('contacts').then(setContacts).catch(() => { /* the lead then has no number */ })
+  }, [])
+  const people = [
+    demo.team_person && { name: `${demo.team_person} (team)`, phone: demo.team_phone as string },
+    demo.lead_by && { name: `${demo.lead_by} (lead)`, phone: phoneOf(contacts, demo.lead_by) },
+    ...MESSAGE.demoGroup.map((p) => ({ name: p.name, phone: p.phone })),
+  ].filter(Boolean) as { name: string; phone: string }[]
+  return (
+    <>
+      <MessageBox title={`To driver – ${driver?.name ?? ''}`} initial={text} phone={driver?.phone} />
+      <div className="message">
+        <h3>Group message – team, lead and others</h3>
+        <textarea value={group} onChange={(e) => { setGroup(e.target.value); setDone('') }} rows={12} aria-label="Group message" />
+        <div className="actions left">
+          <button type="button" className="primary"
+            onClick={async () => setDone((await copyText(group)) ? 'Copied' : 'Could not copy. Select the text and press Ctrl+C.')}>
+            Copy
+          </button>
+          <span className="muted">{done}</span>
+        </div>
+        <div className="actions left">
+          {people.map((p) => p.phone
+            ? <a key={p.name} className="button" href={whatsappLink(p.phone, group)} target="_blank" rel="noopener noreferrer">WhatsApp {p.name}</a>
+            : <button key={p.name} type="button" disabled title="No mobile number saved">WhatsApp {p.name}</button>)}
+        </div>
+        {people.some((p) => !p.phone) && <small className="muted">A greyed button has no mobile number yet. The lead's number comes from earlier records; Sampal Sutar's is set in messageConfig.ts.</small>}
+      </div>
+    </>
   )
 }

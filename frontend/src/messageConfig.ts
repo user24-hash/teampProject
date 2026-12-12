@@ -9,4 +9,6 @@ export const MESSAGE = {
     { hi: 'राहुल कापसीकर', en: 'Rahul Kapsikar', phone: '9766607829' },
     { hi: 'निर्मल शर्मा', en: 'Nirmal Sharma', phone: '9860360646' },
   ],
+  // Also gets every demo message, with the team person and the lead. Put the mobile number in to switch its button on.
+  demoGroup: [{ name: 'Sampal Sutar', phone: '' }],
 }

@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 
 import attendance
 import bills
+import contacts
 import history
 import import_template
 import money
@@ -33,6 +34,7 @@ for name, (base, table, date_field) in TABLES.items():
 app.include_router(money.router)
 app.include_router(pay.router)
 app.include_router(bills.router)
+app.include_router(contacts.router)
 app.include_router(history.router)
 app.include_router(attendance.router)
 app.include_router(reports.router)

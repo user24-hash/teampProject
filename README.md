@@ -24,7 +24,10 @@ The first screen: money and where it went, work still open (each line opens the 
 One line for each demo, with its vehicle and driver. The pickup time is filled in as 1 hour before the start and can be changed.
 
 - A row is highlighted if it has no vehicle or driver, if the vehicle or driver is also on another demo or guest trip within 2 hours, or if the driver is marked absent or on leave. It can still be saved.
-- **Message** (once a driver is chosen) writes all that driver's demos of the day for WhatsApp. On a cancelled demo it writes a cancellation for that one. You press send yourself.
+- **Message** (once a driver is chosen) writes the message for that one demo for WhatsApp, to the driver and to the group. A cancelled demo says CANCELLED in its first line. You press send yourself.
+- The message starts with the event's name (Event type, e.g. DEMO), then TODAY or TOMORROW when it is one of those days, then the date as `Date - 13/12/2026`.
+- **Message** also has a **Group message**: the same text, with a WhatsApp button for the team person, the lead (number taken from earlier records) and Sampal Sutar. Put Sampal Sutar's mobile number in `frontend/src/messageConfig.ts` (`demoGroup`) to switch that button on; until then it is greyed.
+- **Names and phones fill each other** on the demo, guest trip, expense, driver and action plan forms: a name typed before brings its latest phone, a full phone number brings its name. Only an empty box (or one the form filled itself) is filled; what you typed is never replaced.
 - Cars on demos are not counted as free on the Dashboard.
 
 ## Vehicle Register

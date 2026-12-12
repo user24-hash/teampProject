@@ -13,7 +13,7 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
     /** the sort and filter menu of a column, drawn in its heading: given the field name and label */
     menu?: (field: string, label: string) => ReactNode }) {
   const sorted = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
-  // Per header: a rate per L or kg for fuel (from the lines that have a quantity), else the average per entry.
+  // Per header: a rate per unit (L, kg, Nos) from the lines that have a quantity; with none, the average per entry.
   const groups = [...new Set(lines.map((x) => x.category as string))].sort().map((header) => {
     const own = sorted.filter((x) => x.category === header)
     const unit = headers.find((h) => h.name === header)?.unit as string
@@ -23,7 +23,7 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
     return {
       header, own, amount: sum(own),
       qty: qty ? `${number(qty, 3)} ${unit}` : '',
-      rate: !unit ? `₹${number(sum(own) / own.length)} average` : qty ? `₹${number(sum(measured) / qty)} per ${unit}` : '',
+      rate: unit && qty ? `₹${number(sum(measured) / qty)} per ${unit}` : `₹${number(sum(own) / own.length)} average`,
       note: missing ? `${missing} without quantity` : '',
     }
   })
@@ -66,6 +66,15 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
                   <td colSpan={before}>{g.header} total</td>
                   <td className="num">{number(g.amount)}</td>
                   {after > 0 && <td colSpan={after} />}
+                </tr>
+                {/* the line of the "Total by header" table below, for this header only */}
+                <tr className="group-summary">
+                  <td colSpan={before + 1 + after}>
+                    <span>Count <b>{g.own.length}</b></span>
+                    {g.qty && <span>Quantity <b>{g.qty}</b></span>}
+                    <span>Amount <b>{rupees(g.amount)}</b></span>
+                    {(g.rate || g.note) && <span>{g.rate && <>Average / rate <b>{g.rate}</b></>}{g.note && <small> ({g.note})</small>}</span>}
+                  </td>
                 </tr>
               </tbody>
             </Fragment>

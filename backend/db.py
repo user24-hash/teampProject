@@ -43,7 +43,7 @@ def ensure_categories(connection):
     used = [name for (name,) in connection.exec_driver_sql("SELECT DISTINCT category FROM expense")]
     for name in dict.fromkeys((FIXED_CATEGORIES if have else CATEGORIES) + used):
         if name not in have:
-            connection.execute(table.insert().values(name=name, unit=UNITS.get(name, ""), active=True))
+            connection.execute(table.insert().values(name=name, unit=UNITS.get(name, "" if name in FIXED_CATEGORIES else "Nos"), active=True))
 
 
 def init_db():

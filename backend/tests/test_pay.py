@@ -103,7 +103,7 @@ def test_rent_counts_only_days_used(client):
 
 def test_category_master(client):
     cats = {c["name"]: c for c in client.get("/api/expense-categories").json()}
-    assert (cats["Diesel"]["unit"], cats["CNG"]["unit"], cats["Parking"]["unit"]) == ("L", "kg", "")
+    assert (cats["Diesel"]["unit"], cats["CNG"]["unit"], cats["Parking"]["unit"]) == ("L", "kg", "Nos")
     assert client.get("/api/import/status").json()["empty"]  # the starting list is not "data"
 
     toll = add(client, "expense-categories", name="Toll")

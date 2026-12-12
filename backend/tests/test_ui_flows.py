@@ -295,7 +295,7 @@ def test_history_button_shows_the_edits_of_that_entry(app):
 
 def test_po_breakdown_and_bill_photo(app, tmp_path):
     line = app.add("expenses", date="2026-12-01", category="Diesel", amount=500, paid_to="Pump")
-    app.add("expenses", date="2026-12-02", category="Parking", amount=40)
+    app.add("expenses", date="2026-12-02", category="Repair & Maint", amount=40)
     other = app.get("expenses")[1]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [line["id"], other["id"]], "po_no": "P7"})
     photo = tmp_path / "bill.png"
@@ -311,7 +311,7 @@ def test_po_breakdown_and_bill_photo(app, tmp_path):
     app.row("P7").get_by_role("button", name="View").click()
     expect(app.page.locator("h1.screen-only")).to_have_text("PO P7")
     expect(app.page.locator(".by-category tfoot")).to_contain_text("₹540")
-    expect(app.page.locator(".by-category tbody tr").filter(has_text="Parking")).to_contain_text("₹40 average")
+    expect(app.page.locator(".by-category tbody tr").filter(has_text="Repair & Maint")).to_contain_text("₹40 average")
     app.page.evaluate("() => { window.printed = 0; window.print = () => window.printed++ }")
     app.page.emulate_media(media="print")
     app.page.locator("button", has_text=re.compile("^Print PO$")).evaluate("b => b.click()")
@@ -327,7 +327,7 @@ def test_po_breakdown_and_bill_photo(app, tmp_path):
 
 def test_expense_filters_and_grouped_print(app):
     app.add("expenses", date="2026-12-01", category="Diesel", amount=500, paid_to="Pump", qty=5)
-    app.add("expenses", date="2026-12-02", category="Parking", amount=40, paid_to="Gate")
+    app.add("expenses", date="2026-12-02", category="Repair & Maint", amount=40, paid_to="Gate")
     app.add("expenses", date="2026-12-03", category="Diesel", amount=700, paid_to="Depot")
     first = app.get("expenses")[0]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [first["id"]], "po_no": "P7"})
@@ -347,7 +347,7 @@ def test_expense_filters_and_grouped_print(app):
     app.page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
     sheet = app.page.locator(".print-sheet")
     expect(sheet.locator("h1")).to_have_text("Logistic PO Request")
-    expect(sheet.locator(".group-head")).to_have_text(["Diesel", "Parking"])
+    expect(sheet.locator(".group-head")).to_have_text(["Diesel", "Repair & Maint"])
     expect(sheet.locator(".group-total").first).to_contain_text("1,200")
     expect(sheet.locator(".grand-total")).to_contain_text("1,240")
     assert "P7" not in app.page.locator("main").inner_text()
@@ -394,8 +394,8 @@ def test_demo_sessions_pickup_warnings_and_message(app):
     expect(row("Lilasan Garden")).not_to_contain_text("Booked twice")
 
     row("Lilasan Garden").get_by_role("button", name="Message").click()
-    expect(app.page.locator("dialog textarea")).to_have_value(
-        "DEMO - 10-12-2026\n\n1) Nikhil Satalkar\nMo. 9730545447\nKalkki Ji\nPickup - N5\nTime - 06:00 AM\n"
+    expect(app.page.locator("dialog textarea").first).to_have_value(
+        "DEMO\nDate - 10/12/2026\n\nNikhil Satalkar\nMo. 9730545447\nKalkki Ji\nPickup - N5\nTime - 06:00 AM\n"
         "MH 21 BF 5859 Innova\nDriver - Navin\nMo.no. 7620599416")
     app.page.get_by_role("button", name="Close").click()
 
@@ -413,12 +413,14 @@ def test_demo_sessions_pickup_warnings_and_message(app):
     expect(row("Nobody yet").get_by_role("button", name="Message")).to_be_disabled()
 
     row("Called off").get_by_role("button", name="Message").click()
-    text = app.page.locator("dialog textarea").input_value()
-    assert text.startswith("DEMO CANCELLED - 10-12-2026") and "Lilasan" not in text and "1)" not in text
+    text = app.page.locator("dialog textarea").first.input_value()
+    assert text.startswith("DEMO CANCELLED\nDate - 10/12/2026") and "Lilasan" not in text and "1)" not in text
     app.page.get_by_role("button", name="Close").click()
     row("Far apart").get_by_role("button", name="Message").click()
-    text = app.page.locator("dialog textarea").input_value()
-    assert "\n3)\n" in text and "\n4)" not in text
+    text = app.page.locator("dialog textarea").first.input_value()
+    # only this demo: not the same driver's other demos of the day, and not numbered
+    assert "Time - 11:00 AM" in text and "06:00 AM" not in text and "08:00 AM" not in text
+    assert "Nikhil" not in text and "1)" not in text
 
 
 def test_salary_and_rent_are_paid_into_expenses(app):
@@ -473,8 +475,11 @@ def test_quantity_is_asked_only_for_fuel(app):
     expect(app.field("Quantity (L)")).to_be_visible()
     app.field("Header").select_option("CNG")
     expect(app.field("Quantity (kg)")).to_be_visible()
-    app.field("Header").select_option("Parking")
+    app.field("Header").select_option("Repair & Maint")
     expect(app.page.locator("dialog")).not_to_contain_text("Quantity")
+    # the other headers are counted: Nos (Repair & Maint, Driver Salary and Vehicle Rent are fixed by the app)
+    app.field("Header").select_option("Parking")
+    expect(app.field("Quantity (Nos)")).to_be_visible()
 
 
 def test_month_record_marks_and_closes_paid_days(app):
@@ -508,14 +513,14 @@ def test_month_record_marks_and_closes_paid_days(app):
 
 def test_po_summary_count_quantity_and_rate(app):
     ids = [app.add("expenses", date="2026-12-01", category=c, amount=a, **extra)["id"] for c, a, extra in (
-        ("CNG", 1000, {"qty": 9.2}), ("CNG", 500, {}), ("Parking", 450, {}), ("Parking", 200, {}))]
+        ("CNG", 1000, {"qty": 9.2}), ("CNG", 500, {}), ("Repair & Maint", 450, {}), ("Repair & Maint", 200, {}))]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids})
     po = next(e for e in app.get("money-entries") if e["kind"] == "PO")
     app.go(f"po/{po['id']}")
     rows = app.page.locator(".by-category tbody tr")
     expect(rows.filter(has_text="CNG")).to_contain_text("9.2 kg")
     expect(rows.filter(has_text="CNG")).to_contain_text("₹108.7 per kg (1 without quantity)")
-    expect(rows.filter(has_text="Parking")).to_contain_text("₹325 average")
+    expect(rows.filter(has_text="Repair & Maint")).to_contain_text("₹325 average")
 
 
 def test_vehicle_status_page(app):

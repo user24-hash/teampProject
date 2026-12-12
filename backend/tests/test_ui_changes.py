@@ -244,3 +244,129 @@ def test_old_expense_address_still_opens_money(app):
     app.go("expenses")
     expect(app.page.locator("h1")).to_have_text("Money & Expenses")
     expect(app.page.get_by_role("button", name="+ Add expense")).to_be_visible()
+
+
+def test_contacts_api_lists_names_with_phones_most_recent_last(app):
+    app.add("drivers", name="RAM", phone="98765 43210")
+    app.add("trips", guest_name="Ajay Aghoa", guest_phone="7823024236", direction="Arrival", date="2026-12-12")
+    app.add("trips", guest_name="Ajay Aghoa", guest_phone="7823024236", direction="Arrival", date="2026-12-13")  # same: once
+    app.add("expenses", date="2026-12-12", category="Diesel", amount=10, paid_to="Pump", phone="")  # no phone: left out
+    names = [(c["name"], c["phone"]) for c in app.get("contacts")]
+    assert names == [("RAM", "98765 43210"), ("Ajay Aghoa", "7823024236")]
+
+
+def test_demo_message_heading_group_buttons_and_event_name(app):
+    today = dt.date.today()
+    driver = app.add("drivers", name="LAXMAN", phone="7020172865")
+    app.add("trips", guest_name="Sunil Lead", guest_phone="9000000001", direction="Arrival", date=today.isoformat())
+    for day, event in [(today, "Demo"), (today + dt.timedelta(days=1), "Camp"), (today + dt.timedelta(days=5), "Demo")]:
+        app.add("demo-sessions", date=day.isoformat(), start_time="08:00", pickup_time="06:00", location=f"Place {event} {day:%d}",
+                event_type=event, lead_by="Sunil Lead", team_person="Ajay Aghoa", team_phone="7823024236", driver_id=driver["id"])
+    app.go("demos")
+
+    def message(place):
+        own = app.page.locator("td[data-label='Event / Location']", has_text=re.compile("^" + place))
+        app.page.locator("tbody tr").filter(has=own).get_by_role("button", name="Message").click()
+        return app.page.locator("dialog textarea").first.input_value()
+
+    assert message(f"Place Demo {today:%d}").startswith(f"DEMO\nTODAY\nDate - {today:%d/%m/%Y}\n")
+    app.page.get_by_role("button", name="Close").click()
+    tomorrow = today + dt.timedelta(days=1)
+    assert message(f"Place Camp {tomorrow:%d}").startswith(f"CAMP\nTOMORROW\nDate - {tomorrow:%d/%m/%Y}\n")
+    app.page.get_by_role("button", name="Close").click()
+    later = today + dt.timedelta(days=5)
+    assert message(f"Place Demo {later:%d}").startswith(f"DEMO\nDate - {later:%d/%m/%Y}\n")
+
+    # the same text for the team person, the lead (number from earlier records) and Sampal Sutar (no number yet)
+    expect(app.page.get_by_label("Group message")).to_have_value(re.compile("^DEMO\nDate - "))
+    team = app.page.get_by_role("link", name="WhatsApp Ajay Aghoa (team)")
+    assert "wa.me/917823024236" in team.get_attribute("href")
+    lead = app.page.get_by_role("link", name="WhatsApp Sunil Lead (lead)")
+    assert "wa.me/919000000001" in lead.get_attribute("href")
+    expect(app.page.get_by_role("button", name="WhatsApp Sampal Sutar")).to_be_disabled()
+
+
+def test_phone_and_name_fill_each_other_but_never_overwrite_typed_values(app):
+    app.add("trips", guest_name="Ajay Aghoa", guest_phone="7823024236", direction="Arrival", date="2026-12-01")
+    app.add("trips", guest_name="Ajay Aghoa", guest_phone="9999900000", direction="Arrival", date="2026-12-02")  # the newer number
+    app.add("drivers", name="Laxman Kolhe", phone="7020172865")
+    app.go("arrivals")
+    with app.page.expect_response("**/api/contacts"):  # the form fills from what the server lists
+        app.page.get_by_role("button", name="+ Add arrival").click()
+    app.field("Guest name").fill("ajay  aghoa")
+    expect(app.field("Guest phone")).to_have_value("9999900000")
+    app.field("Guest name").fill("Ajay Aghoa K")  # not a known name any more: what the form filled goes
+    expect(app.field("Guest phone")).to_have_value("")
+    app.field("Guest name").fill("Ajay Aghoa")
+    app.field("Guest phone").fill("1234567890")  # typed by hand: stays
+    app.field("Guest name").fill("Laxman Kolhe")
+    expect(app.field("Guest phone")).to_have_value("1234567890")
+    app.field("Guest name").fill("")
+    app.field("Guest phone").fill("+91 70201-72865")  # a known number brings the known name
+    expect(app.field("Guest name")).to_have_value("Laxman Kolhe")
+    app.field("Guest name").fill("Someone Else")  # and the name can still be changed
+    expect(app.field("Guest name")).to_have_value("Someone Else")
+    expect(app.field("Guest phone")).to_have_value("+91 70201-72865")
+
+
+def test_autofill_in_expenses_and_demo_forms(app):
+    app.add("expenses", date="2026-12-01", category="Diesel", amount=10, paid_to="Shree Pump", phone="9822000111")
+    app.add("demo-sessions", date="2026-12-01", start_time="08:00", location="Old", team_person="Nikhil", team_phone="9730545447")
+    app.go("expenses")
+    with app.page.expect_response("**/api/contacts"):
+        app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Paid to").fill("Shree Pump")
+    expect(app.field("Contact no.")).to_have_value("9822000111")
+    app.page.get_by_role("button", name="Close").click()
+    app.go("demos")
+    with app.page.expect_response("**/api/contacts"):
+        app.page.get_by_role("button", name="+ Add demo session").click()
+    app.field("Team code mobile").fill("97305 45447")
+    expect(app.field("Team code person")).to_have_value("Nikhil")
+
+
+def test_each_message_is_about_its_own_demo_only(app):
+    today = dt.date.today().isoformat()
+    driver = app.add("drivers", name="LAXMAN", phone="7020172865")
+    for place, person, at in [("Kalkiji hall", "Ajay Aghoa", "08:00"), ("Chaitanyaji hall", "Devidas Patil", "10:00")]:
+        app.add("demo-sessions", date=today, start_time=at, pickup_time=at, location=place, team_person=person,
+                team_phone="9000000000", driver_id=driver["id"])
+    app.go("demos")
+    for place, mine, other in [("Kalkiji hall", "Ajay Aghoa", "Devidas"), ("Chaitanyaji hall", "Devidas Patil", "Ajay")]:
+        own = app.page.locator("td[data-label='Event / Location']", has_text=re.compile("^" + place))
+        app.page.locator("tbody tr").filter(has=own).get_by_role("button", name="Message").click()
+        boxes = app.page.locator("dialog textarea")
+        assert boxes.count() == 2  # driver and group
+        for i in range(2):
+            text = boxes.nth(i).input_value()
+            assert mine in text and other not in text and "1)" not in text and "2)" not in text
+        app.page.get_by_role("button", name="Close").click()
+
+
+def test_contacts_skip_numbers_that_are_too_short(app):
+    app.add("drivers", name="RAM", phone="98765 43210")
+    app.add("expenses", date="2026-12-12", category="Diesel", amount=10, paid_to="RAM", phone="956565")  # newer, but a typo
+    assert [(c["name"], c["phone"]) for c in app.get("contacts")] == [("RAM", "98765 43210")]
+
+
+def test_each_header_group_ends_with_its_own_summary_and_the_bottom_table_stays(app):
+    ids = [app.add("expenses", date=d, category=c, amount=a, qty=q, paid_to=p)["id"] for d, c, a, q, p in (
+        ("2026-12-01", "Diesel", 1000, 10, "A"), ("2026-12-02", "Diesel", 2000, 20, "B"), ("2026-12-02", "Parking", 40, None, "Gate"))]
+    po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids}).json()
+    app.go(f"po/{po['id']}")
+    summaries = app.page.locator(".grouped .group-summary")
+    expect(summaries).to_have_count(2)
+    expect(summaries.nth(0)).to_contain_text("Count 2")
+    expect(summaries.nth(0)).to_contain_text("Quantity 30 L")
+    expect(summaries.nth(0)).to_contain_text("₹3,000")
+    expect(summaries.nth(0)).to_contain_text("₹100 per L")
+    expect(summaries.nth(1)).to_contain_text("Count 1")
+    expect(summaries.nth(1)).to_contain_text("₹40 average")  # no quantity typed: the average per entry
+    expect(summaries.nth(1)).to_contain_text("(1 without quantity)")  # Parking is counted (Nos); no quantity was typed
+    # each summary comes right after its own group total, and "Total by header" is still at the bottom
+    expect(app.page.locator(".grouped tr.group-total + tr.group-summary")).to_have_count(2)
+    expect(app.page.locator(".by-category tbody tr")).to_have_count(2)
+    # a filter from a column heading changes the groups' summaries too
+    app.filter_by("Paid to", "A")
+    expect(app.page.locator(".grouped .group-summary")).to_have_count(1)
+    expect(app.page.locator(".grouped .group-summary")).to_contain_text("Count 1")

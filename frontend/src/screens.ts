@@ -29,12 +29,15 @@ export interface Screen {
   fields: Field[]
   fixed?: Record<string, string>
   dateFilter?: boolean
+  /** [name field, phone field] pairs: one fills in the other from what was typed before */
+  contacts?: [string, string][]
 }
 
 const trips = (direction: 'Arrival' | 'Departure'): Screen => ({
   title: `Guest ${direction}s`,
   singular: direction.toLowerCase(),
   endpoint: 'trips',
+  contacts: [['guest_name', 'guest_phone']],
   fixed: { direction },
   dateFilter: true,
   fields: [
@@ -83,6 +86,7 @@ export const SCREENS = {
     title: 'Demo Sessions',
     singular: 'demo session',
     endpoint: 'demo-sessions',
+    contacts: [['team_person', 'team_phone']],
     dateFilter: true,
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
@@ -105,6 +109,7 @@ export const SCREENS = {
     title: 'Expenses',
     singular: 'expense',
     endpoint: 'expenses',
+    contacts: [['paid_to', 'phone']],
     dateFilter: true,
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
@@ -162,6 +167,7 @@ export const SCREENS = {
     title: 'Drivers Master',
     singular: 'driver',
     endpoint: 'drivers',
+    contacts: [['name', 'phone']],
     fields: [
       { name: 'name', label: 'Name', required: true },
       { name: 'phone', label: 'Contact no.' },
@@ -178,6 +184,7 @@ export const SCREENS = {
     title: 'Action Plan',
     singular: 'department',
     endpoint: 'action-plan',
+    contacts: [['responsible_person', 'phone']],
     fields: [
       { name: 'department', label: 'Department', required: true },
       { name: 'responsible_person', label: 'Responsible person' },

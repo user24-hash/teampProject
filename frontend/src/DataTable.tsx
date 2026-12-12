@@ -5,11 +5,11 @@ import { advanceUse, sum } from './advances'
 import { api, Row, rupees, showDate, todayIso } from './api'
 import BillsDialog from './BillsDialog'
 import ColumnMenu, { Choice } from './ColumnMenu'
-import { demoMessage, demoWarnings } from './demos'
+import { demoWarnings } from './demos'
 import EntryHistory from './EntryHistory'
 import GroupedExpenses from './GroupedExpenses'
 import MakePO from './MakePO'
-import MessageDialog, { MessageBox } from './MessageDialog'
+import MessageDialog, { DemoMessages } from './MessageDialog'
 import Modal from './Modal'
 import RecordForm from './RecordForm'
 import { Field, Screen } from './screens'
@@ -395,10 +395,8 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
       )}
       {historyOf !== null && <EntryHistory resource={screen.endpoint} id={historyOf} onClose={() => setHistoryOf(null)} />}
       {message && isDemo && (
-        <Modal title="Message to driver" onClose={() => setMessage(null)}>
-          <MessageBox title={drivers.find((x) => x.id === message.driver_id)?.name ?? ''}
-            initial={demoMessage(message, bookings.demos, vehicles, drivers)}
-            phone={drivers.find((x) => x.id === message.driver_id)?.phone} />
+        <Modal title="Demo messages" onClose={() => setMessage(null)}>
+          <DemoMessages demo={message} vehicles={vehicles} drivers={drivers} />
           <p className="muted">You can edit the text before sending. The app does not send anything by itself.</p>
         </Modal>
       )}

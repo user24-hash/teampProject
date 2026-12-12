@@ -133,6 +133,9 @@ label.select-all { font-weight: 600; }
 .filters select { max-width: 170px; }
 .grouped .group-head td { font-weight: 700; text-transform: uppercase; background: var(--accent-soft); }
 .grouped .group-total td, .grouped .grand-total td { font-weight: 700; text-align: right; }
+.grouped .group-summary td { text-align: right; font-size: 13px; color: var(--muted, #5b5f66); padding: 4px 8px 10px; background: transparent; }
+.grouped .group-summary span { margin-left: 22px; white-space: nowrap; }
+.grouped .group-summary b { color: var(--ink); font-weight: 600; margin-left: 4px; }
 .grouped .grand-total td { background: var(--head); border-top: 2px solid var(--ink); }
 .po-bill { margin: 24px 0 0; }
 .po-bill img { display: block; max-width: 100%; max-height: 600px; margin-top: 6px; }

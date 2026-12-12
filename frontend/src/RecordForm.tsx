@@ -1,5 +1,6 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { api, Row } from './api'
+import { Contact, nameOf, namesIn, phoneOf, phonesOf } from './contacts'
 import DateBox from './DateBox'
 import { hourBefore } from './demos'
 import Modal from './Modal'
@@ -38,6 +39,12 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const [added, setAdded] = useState<Row[]>([])
   const [registering, setRegistering] = useState<{ field: Field; typed: string } | null>(null)
   const allVehicles = [...vehicles, ...added]
+  // Names and phones typed before; and what this form filled in by itself (that may be replaced, what was typed may not).
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const auto = useRef<Record<string, string>>({})
+  useEffect(() => {
+    if (screen.contacts) api<Contact[]>('contacts').then(setContacts).catch(() => { /* the form works without it */ })
+  }, [screen])
 
   const usualDriver = (vehicleId: unknown) => allVehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
 
@@ -78,6 +85,24 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       if (name === 'vehicle_id' && 'driver_id' in next && !('wheels' in next)) {
         const before = usualDriver(old.vehicle_id)
         if (!old.driver_id || String(old.driver_id) === String(before)) next.driver_id = usualDriver(value)
+      }
+      // A name typed before brings its phone, and a phone typed before brings its name.
+      // Only an empty box, or one this form filled in itself, is filled: what someone typed stays.
+      for (const [nameField, phoneField] of screen.contacts ?? []) {
+        if (name === nameField) {
+          const found = phoneOf(contacts, value)
+          if (!old[phoneField] || old[phoneField] === auto.current[phoneField]) {
+            next[phoneField] = found
+            auto.current[phoneField] = found
+          }
+        }
+        if (name === phoneField) {
+          const found = nameOf(contacts, value)
+          if (found && (!old[nameField] || old[nameField] === auto.current[nameField])) {
+            next[nameField] = found
+            auto.current[nameField] = found
+          }
+        }
       }
       return next
     })
@@ -146,9 +171,15 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
     if (f.type === 'date') {
       return <DateBox value={value ?? ''} required={f.required} onChange={(v) => set(f.name, v)} />
     }
-    const used = f.suggest
-      ? [...new Set([...rows.map((r) => r[f.name]), ...(f.name === 'vehicle_no' ? vehicles.map((v) => v.vehicle_no) : [])])].filter(Boolean).sort()
-      : []
+    const pair = screen.contacts?.find(([n, p]) => n === f.name || p === f.name)
+    const isName = pair?.[0] === f.name
+    const listed = f.suggest || !!pair
+    const used = !listed ? [] : [...new Set([
+      ...(isName || !pair ? rows.map((r) => r[f.name]) : []),
+      ...(f.name === 'vehicle_no' ? vehicles.map((v) => v.vehicle_no) : []),
+      ...(isName ? namesIn(contacts) : []),
+      ...(pair && !isName ? phonesOf(contacts, values[pair[0]]) : []),
+    ])].filter(Boolean).sort()
     return (
       <>
         <input
@@ -157,10 +188,10 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
           min={f.type === 'number' ? 0 : undefined}
           required={f.required}
           value={value ?? ''}
-          list={f.suggest ? `list-${f.name}` : undefined}
+          list={listed ? `list-${f.name}` : undefined}
           onChange={(e) => set(f.name, e.target.value)}
         />
-        {f.suggest && <datalist id={`list-${f.name}`}>{used.map((u) => <option key={u} value={u} />)}</datalist>}
+        {listed && <datalist id={`list-${f.name}`}>{used.map((u) => <option key={u} value={u} />)}</datalist>}
       </>
     )
   }
