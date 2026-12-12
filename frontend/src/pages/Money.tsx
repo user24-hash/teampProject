@@ -30,7 +30,7 @@ export default function Money() {
         </div>
       )}
       <p className="notice">
-        For expenses already entered here, use <b>Make PO</b> on the Expenses screen. Adding a PO here as well would count that money twice.
+        For expenses already entered here, use <b>Create PO request</b> on the Expenses screen. Adding a PO here as well would count that money twice.
       </p>
       <DataTable screen={SCREENS.money} onChanged={load} sub />
     </>

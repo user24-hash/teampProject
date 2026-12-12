@@ -136,7 +136,7 @@ def advances_and_pos(d: Data):
 
 
 EXPENSE_COLUMNS = ["Date", "Header", "Vehicle no.", "Quantity", "Amount", "Paid to", "Contact",
-                   "Particulars", "Remarks", "Paid from"]
+                   "Particulars", "Remarks", "Paid from", "Bill date"]
 
 
 def paid_from(d: Data, x):
@@ -148,7 +148,7 @@ def paid_from(d: Data, x):
 
 def expense_row(d: Data, x):
     return [x.date.isoformat(), x.category, x.vehicle_no, x.qty or "", x.amount, x.paid_to,
-            x.phone, x.particulars, x.remarks, paid_from(d, x)]
+            x.phone, x.particulars, x.remarks, paid_from(d, x), x.bill_date.isoformat() if x.bill_date else ""]
 
 
 def advance_totals(d: Data):
@@ -502,7 +502,7 @@ def work_to_do(d: Data, today, not_marked, to_check):
         for direction, page in (("Arrival", "arrivals"), ("Departure", "departures")):
             add(label.format(f"{direction.lower()}s"), [t for t in found if t.direction == direction], page)
     add("Mark attendance", [], "attendance", count=not_marked)
-    add("Make PO", unbilled, "expenses", unbilled)
+    add("Create PO request", unbilled, "expenses", unbilled)
     add("Check entries", [], "reports/checks", count=to_check)
     return items
 

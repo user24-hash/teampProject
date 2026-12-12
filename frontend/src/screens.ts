@@ -1,7 +1,7 @@
 /** One entry per list screen. The table and the form are both built from this. */
 import { todayIso } from './api'
 
-export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'driver' | 'category'
+export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'vehicleno' | 'driver' | 'category'
 
 export interface Field {
   name: string
@@ -36,7 +36,7 @@ const trips = (direction: 'Arrival' | 'Departure'): Screen => ({
   fixed: { direction },
   dateFilter: true,
   fields: [
-    { name: 'date', label: `${direction} date`, type: 'date' },
+    { name: 'date', label: `${direction} date`, type: 'date', get default() { return todayIso() } },
     { name: 'time', label: 'Time', type: 'time' },
     { name: 'mode', label: 'Mode', type: 'select', options: ['', 'Train', 'Flight', 'Bus', 'Road'], filter: true },
     { name: 'guest_name', label: 'Guest name', required: true },
@@ -105,10 +105,11 @@ export const SCREENS = {
     endpoint: 'expenses',
     dateFilter: true,
     fields: [
-      { name: 'date', label: 'Date', type: 'date', required: true },
+      { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
+      { name: 'bill_date', label: 'Bill date (paid on)', type: 'date' }, // never filled in by itself
       { name: 'category', label: 'Header', type: 'category', default: 'Diesel', filter: true },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '2W', '4W'], filter: true },
-      { name: 'vehicle_no', label: 'Vehicle no.', suggest: true },
+      { name: 'vehicle_no', label: 'Vehicle no.', type: 'vehicleno' },
       { name: 'qty', label: 'Quantity', type: 'number', total: true },
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true, total: true },
       { name: 'paid_to', label: 'Paid to', suggest: true },
@@ -124,7 +125,7 @@ export const SCREENS = {
     endpoint: 'money-entries',
     fixed: { kind: 'Advance' },
     fields: [
-      { name: 'date', label: 'Date', type: 'date', required: true },
+      { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true },
       { name: 'note', label: 'Note' },
     ],
@@ -135,7 +136,7 @@ export const SCREENS = {
     endpoint: 'money-entries',
     dateFilter: true,
     fields: [
-      { name: 'date', label: 'Date', type: 'date', required: true },
+      { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
       { name: 'kind', label: 'Type', type: 'select', options: ['Advance', 'PO'], default: 'Advance', filter: true },
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true, total: true },
       { name: 'po_no', label: 'PO no.' }, // left empty on a PO, the server numbers it
@@ -163,7 +164,7 @@ export const SCREENS = {
       { name: 'name', label: 'Name', required: true },
       { name: 'phone', label: 'Contact no.' },
       { name: 'kind', label: 'Kind', type: 'select', options: ['Regular', 'New'], default: 'Regular', filter: true },
-      { name: 'joined_on', label: 'Joined', type: 'date' },
+      { name: 'joined_on', label: 'Joined', type: 'date', get default() { return todayIso() } },
       { name: 'salary', label: 'Salary ₹', type: 'number' },
       { name: 'pay_basis', label: 'Per', type: 'select', options: ['Month', 'Day'], default: 'Month' },
       { name: 'salary_from', label: 'Count salary from', type: 'date' },
@@ -180,7 +181,7 @@ export const SCREENS = {
       { name: 'responsible_person', label: 'Responsible person' },
       { name: 'phone', label: 'Contact no.' },
       { name: 'strength', label: 'Strength', type: 'number', default: 0, total: true },
-      { name: 'from_date', label: 'Pick-up from', type: 'date' },
+      { name: 'from_date', label: 'Pick-up from', type: 'date', get default() { return todayIso() } },
       { name: 'to_date', label: 'Till', type: 'date' },
       { name: 'from_location', label: 'Location', suggest: true },
       { name: 'pick_time', label: 'Pick time', type: 'time' },
@@ -198,7 +199,7 @@ export const SCREENS = {
       { name: 'vehicle_id', label: 'Vehicle', type: 'vehicle', required: true },
       { name: 'rented_from', label: 'Rented from', suggest: true },
       { name: 'rent_per_day', label: 'Rent per day ₹', type: 'number', required: true },
-      { name: 'start_date', label: 'Hired from', type: 'date', required: true },
+      { name: 'start_date', label: 'Hired from', type: 'date', required: true, get default() { return todayIso() } },
       { name: 'end_date', label: 'Returned on', type: 'date' },
       { name: 'remarks', label: 'Remarks' },
     ],

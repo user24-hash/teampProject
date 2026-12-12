@@ -1,4 +1,4 @@
-"""Browser tests: advances on the Expenses screen and the Make PO list."""
+"""Browser tests: advances on the Expenses screen and the Create PO request list."""
 import re
 
 from test_ui import app, browser, expect, expense, pytestmark, server  # noqa: F401  fixtures
@@ -29,19 +29,19 @@ def test_make_po_list_with_select_all(app):
     expense(app, 100, "Raju")
     expense(app, 200, "Anand")
     app.go("expenses")
-    button(app, re.compile("^Make PO")).click()
+    button(app, re.compile("^Create PO request")).click()
     dialog = app.page.locator("dialog")
     expect(dialog.locator(".po-lines label")).to_have_count(2)
-    button(app, "Create PO").click()
+    app.page.locator("dialog").get_by_role("button", name="Create PO request").click()
     expect(dialog).to_contain_text("Tick at least one expense")
     dialog.get_by_label("Select all (2)").check()
     expect(dialog).to_contain_text("2 of 2 selected · ₹300")
     dialog.get_by_label("Select all (2)").uncheck()
     expect(dialog).to_contain_text("0 of 2 selected")
     dialog.get_by_label("Select all (2)").check()
-    button(app, "Create PO").click()
+    app.page.locator("dialog").get_by_role("button", name="Create PO request").click()
     expect(app.row("PO-001")).to_have_count(2)
-    button(app, re.compile("^Make PO")).click()
+    button(app, re.compile("^Create PO request")).click()
     expect(app.page.locator("dialog")).to_contain_text("Every expense is already in a PO")
 
 

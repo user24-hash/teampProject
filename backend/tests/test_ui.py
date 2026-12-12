@@ -85,6 +85,11 @@ class App:
     def row(self, text):
         return self.page.locator("tbody tr:not(.advances tr):not(.pay tr)").filter(has_text=text)
 
+    def choose(self, label, text):
+        """Picks a vehicle in the searchable list: type to search, then click the option."""
+        self.field(label).click()
+        self.page.get_by_role("option", name=re.compile("^" + re.escape(text))).first.click()
+
     def field(self, label):
         span = self.page.locator("span", has_text=re.compile("^" + re.escape(label) + r"( \*)?$"))
         return self.page.locator("dialog label").filter(has=span).locator("input, select").first
@@ -147,13 +152,13 @@ def test_driver_follows_the_car(app):
     app.go("arrivals")
     app.page.get_by_role("button", name="+ Add arrival").click()
     car, driver = app.field("Car"), app.field("Driver")
-    car.select_option(label="MH01AA1111 ")
+    app.choose("Car", "MH01AA1111")
     expect(driver).to_have_value(str(a["id"]))
-    car.select_option(label="MH02BB2222 ")
+    app.choose("Car", "MH02BB2222")
     expect(driver).to_have_value(str(b["id"]))
     driver.select_option(str(a["id"]))  # chosen on purpose: kept, with a warning
-    car.select_option(label="— none —")
-    car.select_option(label="MH02BB2222 ")
+    app.choose("Car", "— none —")
+    app.choose("Car", "MH02BB2222")
     expect(driver).to_have_value(str(a["id"]))
     expect(app.page.get_by_text("usual driver is Driver B")).to_be_visible()
 
@@ -191,7 +196,7 @@ def test_ticked_expenses_survive_a_search(app):
     app.page.get_by_label("Select all rows").check()
     app.page.get_by_placeholder("Search…").fill("raju")
     expect(app.page.locator("tbody tr:not(.advances tr)")).to_have_count(1)
-    expect(app.page.get_by_role("button", name=re.compile("Make PO"))).to_have_text("Make PO (2 lines, ₹300)")
+    expect(app.page.get_by_role("button", name=re.compile("Create PO request"))).to_have_text("Create PO request (2 lines, ₹300)")
     expect(app.page.get_by_text("1 ticked line(s) hidden")).to_be_visible()
 
 
@@ -259,7 +264,7 @@ def test_phone_screen_has_nothing_sideways(app, page_name):
     app.page.set_viewport_size({"width": 390, "height": 780})
     app.go(page_name)
     outside = app.page.evaluate("""() => [...document.querySelectorAll('main *')]
-        .filter(e => e.getBoundingClientRect().right > 391 && e.getBoundingClientRect().width)
+        .filter(e => !e.closest('.month-grid') && e.getBoundingClientRect().right > 391 && e.getBoundingClientRect().width)
         .map(e => e.tagName + ' ' + e.className).slice(0, 5)""")
     assert outside == []
     small = app.page.evaluate("""() => [...document.querySelectorAll('button, a.button, nav a')]

@@ -132,6 +132,8 @@ class ExpenseBase(Input):
     phone: str = ""
     particulars: str = ""
     remarks: str = ""
+    # The day the bill was paid; the entry is often made a few days later. Optional, never filled in by itself.
+    bill_date: Optional[dt.date] = None
     # How it was paid, chosen by hand: from one advance, or still to be collected from Store, or not set.
     advance_id: Optional[int] = Field(default=None, foreign_key="money_entry.id")
     from_store: bool = False
@@ -141,6 +143,13 @@ class ExpenseBase(Input):
         if self.advance_id and self.from_store:
             raise ValueError("choose an advance or Store, not both")
         return self
+
+    @field_validator("bill_date")
+    @classmethod
+    def _not_future(cls, v):
+        if v is not None and v > dt.date.today():
+            raise ValueError("the bill cannot be paid in the future")
+        return v
 
     _cat = field_validator("category")(_required)  # that it exists is checked against the database
     _wheels = field_validator("wheels")(lambda v: _one_of(v, ["", "2W", "4W"]))

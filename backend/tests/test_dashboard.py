@@ -62,7 +62,7 @@ def test_work_to_do_spending_and_driver_away_on_a_trip(client):
     data = dashboard(client)
     work = {w["label"]: w for w in data["work"]}
     assert work["Today's departures"]["count"] == 1 and work["Today's departures"]["page"] == "departures"
-    assert work["Make PO"]["amount"] == 140
+    assert work["Create PO request"]["amount"] == 140
     assert work["Mark attendance"]["count"] == 1
     assert data["spend"]["by_category"] == [["Diesel", 100], ["Petrol", 40]]
     assert sum(v for _, v in data["spend"]["by_category"]) == data["money"]["spent"]

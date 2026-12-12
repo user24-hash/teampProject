@@ -35,7 +35,7 @@ export default function MakePO({ lines, ticked, onClose, onDone }:
   }
 
   return (
-    <Modal title="Make PO" onClose={onClose}>
+    <Modal title="Create PO request" onClose={onClose}>
       <form onSubmit={create}>
         {!lines.length && <p className="muted">Every expense is already in a PO.</p>}
         {lines.length > 0 && (
@@ -64,7 +64,7 @@ export default function MakePO({ lines, ticked, onClose, onDone }:
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="button" onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary" disabled={saving || !lines.length}>{saving ? 'Saving…' : 'Create PO'}</button>
+          <button type="submit" className="primary" disabled={saving || !lines.length}>{saving ? 'Saving…' : 'Create PO request'}</button>
         </div>
       </form>
     </Modal>

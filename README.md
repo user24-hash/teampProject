@@ -37,7 +37,7 @@ Every payment comes out of an advance. The app counts each new expense, salary o
 
 ## PO printing and bill photos
 
-- **Expenses** screen: **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
+- **Expenses** screen: **Bill date** is the day the bill was paid (optional; it is never filled in for you) and is shown on the PO. **Vehicle no.** is chosen from the Vehicle Master: type to search, and only the chosen **Type** (2W or 4W) is listed. A vehicle that is not listed is added with **+ Register ... in the Vehicle Master** in the list. **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
 - **Expenses** screen: there is a filter for every column, and **Print expenses** prints the lines the filters show.
 - Both printouts are headed **Logistic PO Request**, carry no PO number, and list the expenses grouped by header, with a total for each header and a grand total. A filtered PO also prints its full total.
 - **Money** screen: **View** on a PO (it has the same filters) shows its expenses and for each header the count, quantity, amount, and the rate per L or kg (or the average). **Print PO** prints that; **Print PO with bills** adds each bill photo on its own page. Choose "Save as PDF" in the print window to get a file.
@@ -45,7 +45,7 @@ Every payment comes out of an advance. The app counts each new expense, salary o
 
 ## Salary, hired vehicles and expense headers
 
-- **Attendance** screen has three tabs: **Mark attendance** (one day), **Month record** (every driver against every day; click a box to change it) and **Salary** (what is left to pay each driver and the payment record). Salary is tracked **only for drivers of Kind "New"**; Regular drivers are paid by the company. First set **Salary**, **Per** and **Count salary from** on the Drivers screen. One day is the daily salary, or monthly ÷ 30. Present = 1, Half day = ½; Leave, Absent and unmarked days are not paid.
+- **Attendance** screen has two tabs: **Month record** (every driver against every day; click a box and type **P** present, **H** half day, **L** leave, **A** absent, **Delete** to clear; arrow keys move between boxes; **Mark the rest Present** fills one chosen day) and **Salary** (what is left to pay each driver and the payment record). Salary is tracked **only for drivers of Kind "New"**; Regular drivers are paid by the company. First set **Salary**, **Per** and **Count salary from** on the Drivers screen. One day is the daily salary, or monthly ÷ 30. Present = 1, Half day = ½; Leave, Absent and unmarked days are not paid.
 - **Vehicle Master** screen: **Hire and rent** to add a hired vehicle and its rent per day and to pay; **Month record** to mark **P** on each day it was present. Only P days are charged. One vehicle cannot have two hires on the same day.
 - **Pay** adds the expense for you. Paying less carries the rest over; paying more is taken off next time. Marks of paid days are closed. To undo a payment, delete its expense (latest first).
 - **Expense Header Master** screen: add, rename or switch off headers. Quantity is asked only where a unit (L or kg) is set.
@@ -91,7 +91,7 @@ POs or advances added only in the old dashboard are not in the workbook: enter t
 
 ## Money rule
 
-Balance in hand = advances − POs, as on the office sheet. Expenses not yet in a PO are shown as **Not billed yet** and are taken off the balance only when their PO is made. Use **Make PO** on the Expenses screen for expenses already entered. A change that takes the balance below zero is saved, with a warning.
+Balance in hand = advances − POs, as on the office sheet. Expenses not yet in a PO are shown as **Not billed yet** and are taken off the balance only when their PO is made. Use **Create PO request** on the Expenses screen for expenses already entered. A change that takes the balance below zero is saved, with a warning.
 
 - Every expense can be edited or deleted, also one that is in a PO. The PO total then changes with it, and a PO with no expenses left is removed.
 - A PO that has expenses cannot have its amount or type typed over. Change the expenses instead.
@@ -101,7 +101,7 @@ A vehicle or driver that is still used somewhere cannot be deleted.
 
 ## Long lists
 
-Lists and **Make PO** show 100 rows at a time, with **Show more** underneath. Totals, **Select all** and downloads still cover every matching row. Expenses and Money start with the newest date; guest lists start with the earliest. Click a heading to change the order.
+Lists and **Create PO request** show 100 rows at a time, with **Show more** underneath. Totals, **Select all** and downloads still cover every matching row. Expenses and Money start with the newest date; guest lists start with the earliest. Click a heading to change the order.
 
 Dates are shown and typed as DD-MM-YYYY. The **«** button hides the side menu on a computer screen.
 
@@ -115,7 +115,7 @@ The **Expenses** screen has two buttons at the top: **Expenses** and **Advances*
 
 A vehicle or driver cannot be booked twice at the same date and time; a booking with no time takes the whole day. Two arrivals, or two departures, at the same time may share one car and driver. Cancelled and done bookings block nothing. A vehicle given out in the **Vehicle Register** cannot be booked from that date until its return time is filled. The register also refuses to give out a vehicle that someone else has, or that is booked that day.
 
-**Make PO** opens a list of every expense not yet in a PO, with **Select all**. The PO number is given automatically (PO-001, PO-002, …).
+**Create PO request** opens a list of every expense not yet in a PO, with **Select all**. The PO number is given automatically (PO-001, PO-002, …). In a PO's view each line has **Edit**, **Remove** (takes it out of the PO; the expense stays as Not billed) and **Delete** (deletes the expense). A PO with no lines left is removed.
 
 ## History
 

@@ -185,8 +185,7 @@ def test_TRIP_02_no_message_window_for_done_or_no_driver(app):
     for guest, car, status in (("Done one", "MH01AA1111", "Done"), ("No driver", "MH03CC3333", "Pending")):
         button(app.page, "+ Add arrival").click()
         app.field("Guest name").fill(guest)
-        option = app.field("Car").locator("option", has_text=car).get_attribute("value")
-        app.field("Car").select_option(option)
+        app.choose("Car", car)
         app.field("Status").select_option(status)
         save(app)
         expect(app.row(guest)).to_have_count(1)
@@ -224,12 +223,18 @@ def test_TRIP_06_status_chip(app):
 
 
 def test_ATT_02_mark_the_rest(app):
+    import datetime as dt
+    label = dt.date.today().strftime("%d-%m-%Y")
     for name in ("Anil", "Bala", "Chetan"):
         app.add("drivers", name=name)
     app.go("attendance")
-    button(app.row("Anil"), "Absent").click()
+    anil = app.page.get_by_role("button", name=re.compile(f"^Anil, {label}"))
+    anil.click()
+    anil.press("A")
     button(app.page, "Mark the rest Present (2)").click()
-    expect(app.page.locator(".filters")).to_contain_text("Present: 2 · Half day: 0 · Leave: 0 · Absent: 1")
+    expect(app.page.get_by_role("button", name=re.compile(f"^Bala, {label}"))).to_have_text("P")
+    expect(app.page.get_by_role("button", name=re.compile(f"^Chetan, {label}"))).to_have_text("P")
+    expect(anil).to_have_text("A")
     expect(button(app.page, "Mark the rest Present (0)")).to_be_disabled()
     assert app.dialogs[-1].startswith("Mark 2 driver(s) as Present on ")
 

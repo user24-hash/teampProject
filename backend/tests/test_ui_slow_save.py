@@ -1,4 +1,6 @@
 """Browser tests: changing the search or date while a save is still on its way."""
+import re
+
 from test_ui import app, browser, expect, expense, pytestmark, server  # noqa: F401  fixtures
 
 
@@ -32,16 +34,20 @@ def test_filter_changed_during_a_save_stays_applied(app):
     expect(app.row("Anand")).to_have_count(1)
 
 
-def test_date_changed_during_an_attendance_save(app):
+def test_month_changed_during_an_attendance_save(app):
+    import datetime as dt
+    today = dt.date.today()
+    label = today.strftime("%d-%m-%Y")
     app.add("drivers", name="Raju")
     app.go("attendance")
     release = slow(app, "**/api/attendance/mark")
-    app.row("Raju").get_by_role("button", name="Present").click()
-    app.page.locator(".filters input[type=date]").fill("2026-12-02")
-    expect(app.row("Raju").get_by_role("button", name="Present")).to_be_enabled()
+    cell = app.page.get_by_role("button", name=re.compile(f"^Raju, {label}"))
+    cell.click()
+    cell.press("P")
+    expect(cell).to_have_text("P")  # shown at once, before the save is answered
+    app.page.get_by_role("button", name="Previous month").click()
     release()
     app.page.wait_for_load_state("networkidle")
     app.page.wait_for_timeout(700)
-    # Still showing the newly chosen day, and it can be clicked.
-    expect(app.row("Raju").get_by_role("button", name="Present")).to_be_enabled()
-    expect(app.page.locator(".marks button[aria-pressed=true]")).to_have_count(0)
+    app.page.get_by_role("button", name="Next month").click()
+    expect(cell).to_have_text("P")  # and it was saved

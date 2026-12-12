@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, ReactNode } from 'react'
 import { sum } from './advances'
 import { Row, rupees, showDate } from './api'
 
@@ -8,8 +8,8 @@ const number = (n: number, digits = 2) => n.toLocaleString('en-IN', { maximumFra
  * Expense lines grouped by header, each group with its total, then a grand total and the total of each header.
  * headers: the Expense Header Master, for the units. hasBill: given on a PO, adds the Bill column.
  */
-export default function GroupedExpenses({ lines, headers, hasBill }:
-  { lines: Row[]; headers: Row[]; hasBill?: (line: Row) => boolean }) {
+export default function GroupedExpenses({ lines, headers, hasBill, actions }:
+  { lines: Row[]; headers: Row[]; hasBill?: (line: Row) => boolean; actions?: (line: Row) => ReactNode }) {
   const sorted = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   // Per header: a rate per L or kg for fuel (from the lines that have a quantity), else the average per entry.
   const groups = [...new Set(lines.map((x) => x.category as string))].sort().map((header) => {
@@ -25,7 +25,8 @@ export default function GroupedExpenses({ lines, headers, hasBill }:
       note: missing ? `${missing} without quantity` : '',
     }
   })
-  const before = 5 // columns left of Amount
+  const before = 6 // columns left of Amount
+  const after = (hasBill ? 1 : 0) + (actions ? 1 : 0) // columns right of Amount
 
   return (
     <>
@@ -34,29 +35,31 @@ export default function GroupedExpenses({ lines, headers, hasBill }:
         <table className="grouped">
           <thead>
             <tr>
-              <th>Date</th><th>Vehicle</th><th>Paid to</th><th>Particulars</th><th className="num">Qty</th>
-              <th className="num">Amount ₹</th>{hasBill && <th>Bill</th>}
+              <th>Date</th><th>Bill date</th><th>Vehicle</th><th>Paid to</th><th>Particulars</th><th className="num">Qty</th>
+              <th className="num">Amount ₹</th>{hasBill && <th>Bill</th>}{actions && <th className="screen-only"></th>}
             </tr>
           </thead>
           {groups.map((g) => (
             <Fragment key={g.header}>
               <tbody>
-                <tr className="group-head"><td colSpan={before + (hasBill ? 2 : 1)}>{g.header}</td></tr>
+                <tr className="group-head"><td colSpan={before + 1 + after}>{g.header}</td></tr>
                 {g.own.map((x) => (
                   <tr key={x.id}>
                     <td data-label="Date" className="date">{showDate(x.date)}</td>
+                    <td data-label="Bill date" className="date">{showDate(x.bill_date)}</td>
                     <td data-label="Vehicle">{x.vehicle_no}</td>
                     <td data-label="Paid to">{x.paid_to}</td>
                     <td data-label="Particulars">{x.particulars}</td>
                     <td data-label="Qty" className="num">{x.qty?.toLocaleString('en-IN')}</td>
                     <td data-label="Amount" className="num">{x.amount.toLocaleString('en-IN')}</td>
                     {hasBill && <td data-label="Bill">{hasBill(x) ? 'Yes' : 'No'}</td>}
+                    {actions && <td className="row-actions screen-only">{actions(x)}</td>}
                   </tr>
                 ))}
                 <tr className="group-total">
                   <td colSpan={before}>{g.header} total</td>
                   <td className="num">{number(g.amount)}</td>
-                  {hasBill && <td />}
+                  {after > 0 && <td colSpan={after} />}
                 </tr>
               </tbody>
             </Fragment>
@@ -66,7 +69,7 @@ export default function GroupedExpenses({ lines, headers, hasBill }:
             <tr className="grand-total">
               <td colSpan={before}>Grand total</td>
               <td className="num">{number(sum(lines))}</td>
-              {hasBill && <td />}
+              {after > 0 && <td colSpan={after} />}
             </tr>
           </tbody>
         </table>

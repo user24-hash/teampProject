@@ -103,11 +103,13 @@ def follow_lines(session: Session, po_id: int):
     lines = _lines(session, po_id)
     if not lines:
         session.delete(entry)
+        return True
     else:
         entry.amount = round(sum(x.amount for x in lines), 2)
         if entry.amount <= 0:
             raise HTTPException(409, "Not saved: its PO would add up to zero. Delete the PO first.")
         session.add(entry)
+    return False
 
 
 class MakePO(BaseModel):
@@ -117,6 +119,28 @@ class MakePO(BaseModel):
     po_no: str = ""  # empty: the next number
     date: Optional[dt.date] = None
     note: str = ""
+
+
+class RemoveFromPO(BaseModel):
+    expense_id: int
+
+
+@router.post("/remove-from-po")
+def remove_from_po(body: RemoveFromPO, session: Session = Depends(get_session)):
+    """Takes one line out of its PO; it becomes unbilled again. A PO left with no lines is removed."""
+    with lock:
+        line = session.get(Expense, body.expense_id)
+        if line is None:
+            raise HTTPException(404, "This expense no longer exists. Reload the page.")
+        po_id = line.po_id
+        if po_id is None:
+            raise HTTPException(409, "This expense is not in a PO. Reload the page.")
+        po = session.get(MoneyEntry, po_id)
+        line.po_id = None
+        session.add(line)  # the history hook notes the change on the expense
+        money_left = follow_lines(session, po_id)
+        session.commit()
+        return {"po_removed": money_left, "po_no": po.po_no if po else ""}
 
 
 @router.get("/balance")

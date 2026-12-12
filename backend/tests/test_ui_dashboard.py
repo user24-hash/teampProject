@@ -1,22 +1,49 @@
 """Browser tests: the dashboard and the attendance screen."""
+import re
+
 from test_ui import app, browser, expect, expense, pytestmark, server  # noqa: F401  fixtures
 
 
 def test_mark_attendance_and_see_it_on_the_dashboard(app):
+    import datetime as dt
+    today = dt.date.today()
+    label = today.strftime("%d-%m-%Y")
     app.add("drivers", name="Raju")
     app.add("drivers", name="Anand")
     app.go("attendance")
-    raju = app.row("Raju")
-    raju.get_by_role("button", name="Absent").click()
-    expect(raju.get_by_role("button", name="Absent")).to_have_attribute("aria-pressed", "true")
+    raju = app.page.get_by_role("button", name=re.compile(f"^Raju, {label}"))
+    raju.click()
+    raju.press("A")
+    expect(raju).to_have_text("A")
     app.page.get_by_role("button", name="Mark the rest Present (1)").click()
-    expect(app.row("Anand").get_by_role("button", name="Present")).to_have_attribute("aria-pressed", "true")
+    expect(app.page.get_by_role("button", name=re.compile(f"^Anand, {label}"))).to_have_text("P")
     app.go("summary")
     panel = app.page.locator(".panel", has_text="Driver attendance today")
     expect(panel).to_contain_text("Away: Raju (absent)")
     app.go("attendance")
-    app.row("Raju").get_by_role("button", name="Absent").click()  # click again removes it
-    expect(app.row("Raju").get_by_role("button", name="Absent")).to_have_attribute("aria-pressed", "false")
+    raju.click()
+    raju.press("Delete")  # clears the mark
+    expect(raju).to_have_text("")
+
+
+def test_month_grid_keys_and_arrows(app):
+    import datetime as dt
+    today = dt.date.today()
+    label = today.strftime("%d-%m-%Y")
+    app.add("drivers", name="Raju")
+    app.go("attendance")
+    cell = app.page.get_by_role("button", name=re.compile(f"^Raju, {label}"))
+    cell.click()
+    for key, shown in (("p", "P"), ("h", "½"), ("l", "L"), ("a", "A")):
+        cell.press(key)
+        expect(cell).to_have_text(shown)
+    cell.press("ArrowLeft")
+    expect(app.page.locator(".month-grid button.cell:focus")).not_to_have_attribute("aria-label", re.compile(f"{label}"))
+    for _ in range(100):  # the saves go one after another; wait for the last
+        if [m["status"] for m in app.get("attendance")] == ["Absent"]:
+            break
+        app.page.wait_for_timeout(50)
+    assert [m["status"] for m in app.get("attendance")] == ["Absent"]
 
 
 def test_dashboard_shows_spending_work_and_vehicles_for_a_day(app):
@@ -26,11 +53,11 @@ def test_dashboard_shows_spending_work_and_vehicles_for_a_day(app):
     app.go("summary")
     expect(app.page.locator("h1")).to_have_text("Dashboard")
     expect(app.page.locator(".bars").first).to_contain_text("Diesel")
-    expect(app.page.locator(".work")).to_contain_text("Make PO")
+    expect(app.page.locator(".work")).to_contain_text("Create PO request")
     vehicles = app.page.locator(".panel", has_text="Vehicles: total and allocated")
     vehicles.locator("input[type=date]").fill("2026-12-21")
     expect(vehicles.locator("tbody tr").first).to_contain_text("Short by 2")
-    app.page.locator(".work").get_by_role("link", name="Make PO").click()
+    app.page.locator(".work").get_by_role("link", name="Create PO request").click()
     expect(app.page.locator("h1")).to_have_text("Expenses")
 
 
@@ -44,15 +71,17 @@ def test_one_failed_request_keeps_the_dashboard(app):
     expect(app.page.locator(".error")).to_have_count(0)
 
 
-def test_marks_of_the_old_day_are_not_shown_while_loading(app):
+def test_marks_of_the_old_month_are_not_shown_while_loading(app):
     app.add("drivers", name="Raju")
     app.go("attendance")
-    app.row("Raju").get_by_role("button", name="Present").click()
-    expect(app.page.locator(".marks button[aria-pressed=true]")).to_have_count(1)
-    app.page.route("**/api/attendance?date=2026-12-02", lambda route: None)  # never answers
-    app.page.locator(".filters input[type=date]").fill("2026-12-02")
-    expect(app.page.locator(".marks button[aria-pressed=true]")).to_have_count(0)
-    expect(app.row("Raju").get_by_role("button", name="Present")).to_be_disabled()
+    cell = app.page.get_by_role("button", name=re.compile(r"^Raju, "))
+    cell.first.click()  # the first click gives P
+    expect(app.page.locator(".month-grid button.cell.Present")).to_have_count(1)
+    app.page.wait_for_load_state("networkidle")
+    app.page.route("**/api/attendance?from=*", lambda route: None)  # the next month never answers
+    app.page.get_by_role("button", name="Next month").click()
+    expect(app.page.locator(".month-grid button.cell.Present")).to_have_count(0)
+    expect(app.page.locator(".month-grid button.cell").first).to_have_attribute("aria-disabled", "true")
 
 
 def test_things_to_check_opens_the_checks_report(app):

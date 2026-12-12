@@ -3,7 +3,8 @@ import { api, Row } from './api'
 import DateBox from './DateBox'
 import { hourBefore } from './demos'
 import Modal from './Modal'
-import { Field, Screen } from './screens'
+import { Field, SCREENS, Screen } from './screens'
+import VehiclePicker from './VehiclePicker'
 
 interface Props {
   screen: Screen
@@ -15,12 +16,17 @@ interface Props {
   onClose: () => void
   onSaved: (saved: Row) => void
   categories?: Row[]
+  /** values to start a new record with */
+  preset?: Row
 }
 
-export default function RecordForm({ screen, row, note, rows, vehicles, drivers, onClose, onSaved, categories = [] }: Props) {
+/** The number as the Vehicle Master keeps it: capitals, letters and digits only. */
+const plain = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+export default function RecordForm({ screen, row, note, rows, vehicles, drivers, onClose, onSaved, categories = [], preset }: Props) {
   const [initial] = useState<Row>(() =>
     Object.fromEntries(screen.fields.map((f) => {
-      const value = row ? row[f.name] : f.default
+      const value = row ? row[f.name] : (preset?.[f.name] ?? f.default)
       if (f.type === 'time' && value) return [f.name, String(value).slice(0, 5)]
       return [f.name, value ?? (f.type === 'bool' ? false : '')]
     })),
@@ -28,8 +34,12 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const [values, setValues] = useState<Row>(initial)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // A vehicle registered from this form, before the list behind it has been reloaded.
+  const [added, setAdded] = useState<Row[]>([])
+  const [registering, setRegistering] = useState<{ field: Field; typed: string } | null>(null)
+  const allVehicles = [...vehicles, ...added]
 
-  const usualDriver = (vehicleId: unknown) => vehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
+  const usualDriver = (vehicleId: unknown) => allVehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
 
   const unitOf = (name: unknown) => categories.find((c) => c.name === name)?.unit ?? ''
 
@@ -49,13 +59,19 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       if (name === 'category' && !unitOf(value)) next.qty = ''
       // Where there is a Type box (Vehicle Register), it and the vehicle list agree.
       if ('vehicle_id' in next) {
-        const wheelsOf = (id: unknown) => vehicles.find((v) => String(v.id) === String(id))?.wheels
+        const wheelsOf = (id: unknown) => allVehicles.find((v) => String(v.id) === String(id))?.wheels
         if (name === 'vehicle_id' && 'wheels' in next) next.wheels = wheelsOf(value) ?? old.wheels
         if (name === 'wheels' && value && wheelsOf(old.vehicle_id) !== value) next.vehicle_id = ''
         if ('wheels' in next && next.wheels !== '4W') next.driver_id = ''
       }
+      // Expenses keep the vehicle by number: the Type follows a listed vehicle, and a vehicle of the other Type is let go.
+      if ('vehicle_no' in next && 'wheels' in next) {
+        const listed = (no: unknown) => allVehicles.find((v) => plain(v.vehicle_no) === plain(no))
+        if (name === 'vehicle_no' && listed(value)) next.wheels = listed(value)!.wheels
+        if (name === 'wheels' && value && listed(old.vehicle_no) && listed(old.vehicle_no)!.wheels !== value) next.vehicle_no = ''
+      }
       if (name === 'vehicle_id' && 'rented_from' in next && !old.rented_from) {
-        next.rented_from = vehicles.find((v) => String(v.id) === String(value))?.from_whom ?? ''
+        next.rented_from = allVehicles.find((v) => String(v.id) === String(value))?.from_whom ?? ''
       }
       // The driver follows the car, unless someone deliberately chose a different one.
       // Not in Vehicle Register (it has a Type): there a driver is given only on purpose.
@@ -104,10 +120,22 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
         </select>
       )
     }
-    if (f.type === 'select' || f.type === 'vehicle' || f.type === 'driver') {
+    if (f.type === 'vehicle' || f.type === 'vehicleno') {
+      // Only the chosen Type is listed, and typing searches within it.
+      const byNo = f.type === 'vehicleno'
+      const options = allVehicles.filter((v) => !values.wheels || v.wheels === values.wheels)
+        .map((v) => ({ key: byNo ? v.vehicle_no : v.id, label: `${v.vehicle_no} ${v.model}`.trim(), search: `${v.vehicle_no} ${v.model}` }))
+      return (
+        <VehiclePicker label={f.label} required={f.required} options={options}
+          // an old number typed as "MH 12 AB 1234" is the registered MH12AB1234
+          value={byNo ? (allVehicles.find((v) => plain(v.vehicle_no) === plain(value))?.vehicle_no ?? value ?? '') : (value ?? '')}
+          kept={byNo && value && !allVehicles.some((v) => plain(v.vehicle_no) === plain(value)) ? String(value) : undefined}
+          onChange={(key) => set(f.name, key)} onRegister={(typed) => setRegistering({ field: f, typed })} />
+      )
+    }
+    if (f.type === 'select' || f.type === 'driver') {
       const options: [string | number, string][] =
-        f.type === 'vehicle' ? [['', '— none —'], ...vehicles.filter((v) => !values.wheels || v.wheels === values.wheels).map((v) => [v.id, `${v.vehicle_no} ${v.model}`] as [number, string])]
-        : f.type === 'driver' ? [['', '— none —'], ...drivers.map((d) => [d.id, d.name] as [number, string])]
+        f.type === 'driver' ? [['', '— none —'], ...drivers.map((d) => [d.id, d.name] as [number, string])]
         : f.options!.map((o) => [o, o || '—'])
       return (
         <select value={value ?? ''} required={f.required} onChange={(e) => set(f.name, e.target.value)}>
@@ -141,6 +169,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const usual = drivers.find((d) => String(d.id) === String(usualDriver(values.vehicle_id)))
 
   return (
+    <>
     <Modal title={`${row ? 'Edit' : 'Add'} ${screen.singular}`} onClose={close}>
       <form onSubmit={save}>
         {note && <p className="notice">{note}</p>}
@@ -150,6 +179,9 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
             <label key={f.name} className={f.type === 'bool' ? 'check' : ''}>
               <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}{f.required && ' *'}</span>
               {input(f)}
+              {f.name === 'bill_date' && values.bill_date && values.date && values.bill_date > values.date && (
+                <small className="bad">The bill date is later than the expense date. Check both.</small>
+              )}
               {f.type === 'driver' && driver?.phone && <small>Phone: {driver.phone}</small>}
               {f.type === 'driver' && screen.endpoint === 'trips' && usual && driver && usual.id !== driver.id && (
                 <small className="bad">This car's usual driver is {usual.name}.</small>
@@ -164,5 +196,22 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
         </div>
       </form>
     </Modal>
+    {registering && (
+      // Beside the form, not inside it: a form cannot hold another form.
+      <RecordForm screen={SCREENS.vehicles} row={null} rows={[]} vehicles={allVehicles} drivers={drivers}
+        note="This vehicle will be added to the Vehicle Master and chosen here."
+        preset={{ vehicle_no: registering.typed.toUpperCase(), ...(values.wheels ? { wheels: values.wheels } : {}) }}
+        onClose={() => setRegistering(null)}
+        onSaved={(saved) => {
+          setAdded((old) => [...old, saved])
+          // Set directly: the list behind `set` does not know the new vehicle yet.
+          setValues((old) => ({
+            ...old, [registering.field.name]: registering.field.type === 'vehicleno' ? saved.vehicle_no : saved.id,
+            ...('wheels' in old ? { wheels: saved.wheels } : {}),
+          }))
+          setRegistering(null)
+        }} />
+    )}
+    </>
   )
 }

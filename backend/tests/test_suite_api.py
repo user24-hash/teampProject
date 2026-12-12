@@ -237,7 +237,7 @@ def test_DASH_03_work_lines_in_order(client):
     assert work == [
         ("Today's departures", 1, None, "departures"), ("Close old arrivals", 1, None, "arrivals"),
         ("Assign car: arrivals", 1, None, "arrivals"), ("Add date: arrivals", 1, None, "arrivals"),
-        ("Make PO", 2, 150, "expenses")]
+        ("Create PO request", 2, 150, "expenses")]
 
 
 def test_DASH_06_cancelled_trip_frees_the_car(client):

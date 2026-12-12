@@ -236,7 +236,7 @@ export default function DataTable({ screen, onChanged, sub }:
           <>
             <button disabled={!rows.length} onClick={() => window.print()}>Print expenses</button>
             <button onClick={() => setMakingPO(true)}>
-              Make PO{forPO.length ? ` (${forPO.length} lines, ${rupees(sum(forPO))})` : ''}
+              Create PO request{forPO.length ? ` (${forPO.length} lines, ${rupees(sum(forPO))})` : ''}
             </button>
             {picked.size > 0 && <button onClick={() => setPicked(new Map())}>Clear ticks</button>}
             {hidden > 0 && <span className="muted">{hidden} ticked line(s) hidden by search</span>}

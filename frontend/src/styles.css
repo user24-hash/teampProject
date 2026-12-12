@@ -161,6 +161,13 @@ table.compact { max-width: 640px; }
 .month-grid th, .month-grid td { padding: 2px 1px; text-align: center; vertical-align: middle; }
 .month-grid tbody th { text-align: left; text-transform: none; font-size: 12px; padding: 2px 8px; position: sticky; left: 0; }
 .month-grid td.paid { background: var(--line); }
+.month-grid button.cell { width: 25px; height: 25px; padding: 0; font-weight: 700; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.month-grid button.cell:focus-visible { outline: 3px solid #2563eb; outline-offset: 1px; position: relative; z-index: 1; }
+.month-grid button.cell[aria-disabled="true"] { cursor: default; }
+.month-grid button.cell.Present { background: var(--ok); color: #fff; }
+.month-grid button.cell.Half { background: var(--warn); color: #fff; }
+.month-grid button.cell.Leave { background: var(--btn); color: #fff; }
+.month-grid button.cell.Absent { background: var(--bad); color: #fff; }
 .month-grid select { appearance: none; width: 25px; padding: 3px 0; text-align: center; font-weight: 700; cursor: pointer; }
 .month-grid select:disabled { cursor: default; }
 .month-grid td button { width: 25px; height: 25px; padding: 0; font-weight: 700; }
@@ -237,6 +244,7 @@ table.compact { max-width: 640px; }
   .month-grid th, .month-grid td { display: table-cell; width: auto; }
   .month-grid select { min-height: 32px; }
   .month-grid td button { width: 32px; height: 32px; }
+  .month-grid button.cell { width: 32px; height: 32px; }
 }
 @media print {
   @page { size: A4 landscape; margin: 8mm; }
@@ -266,3 +274,13 @@ table.compact { max-width: 640px; }
   .screen-only { display: none; }
   .print-only { display: inline; }
 }
+
+/* Searchable vehicle list */
+.picker { position: relative; display: block; }
+.picker input { width: 100%; box-sizing: border-box; }
+.picker ul { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 2px 0; list-style: none; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.picker li { padding: 6px 10px; cursor: pointer; font-weight: 400; }
+.picker li.active { background: var(--line); }
+.picker li.muted { cursor: default; }
+.picker li.register { border-top: 1px solid var(--line); padding: 4px; cursor: default; position: sticky; bottom: 0; background: #fff; }
+.picker li.register button { width: 100%; text-align: left; }
