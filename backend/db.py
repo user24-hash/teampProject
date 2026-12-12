@@ -62,6 +62,10 @@ def init_db():
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN advance_id INTEGER REFERENCES money_entry(id)")
         if "particulars" in have:  # the field was removed from Expenses; a copy is kept before the column goes
             backup("before-removing-particulars")
+            # Nothing typed there is lost: it goes to the front of Remarks, as "particulars; remarks".
+            connection.exec_driver_sql(
+                "UPDATE expense SET remarks = CASE WHEN COALESCE(remarks, '') = '' THEN particulars "
+                "ELSE particulars || '; ' || remarks END WHERE COALESCE(particulars, '') <> ''")
             connection.exec_driver_sql("ALTER TABLE expense DROP COLUMN particulars")
         if "bill_date" not in have:
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN bill_date DATE")
