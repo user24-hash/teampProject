@@ -277,13 +277,49 @@ def test_demo_message_heading_group_buttons_and_event_name(app):
     later = today + dt.timedelta(days=5)
     assert message(f"Place Demo {later:%d}").startswith(f"DEMO\nDate - {later:%d/%m/%Y}\n")
 
-    # the same text for the team person, the lead (number from earlier records) and Sampal Sutar (no number yet)
-    expect(app.page.get_by_label("Group message")).to_have_value(re.compile("^DEMO\nDate - "))
-    team = app.page.get_by_role("link", name="WhatsApp Ajay Aghoa (team)")
+    # the driver and the group get the same text, and every line is one of this demo's own boxes
+    nl = chr(10)
+    expect(app.page.get_by_label("Group message")).to_have_value(re.compile("^DEMO" + nl + "Date - "))
+    group = app.page.get_by_label("Group message").input_value()
+    assert group == app.page.locator("dialog textarea").first.input_value()
+    assert "Lead by : Sunil Lead" in group and "Team lead person : Ajay Aghoa" in group and "Mo. no : 7823024236" in group
+    assert "Sampark Sutra" not in group  # that box was left empty on this demo: no line
+    # one button, for the team lead person, with the mobile typed on the demo; none for Sampal Sutar or the lead
+    team = app.page.get_by_role("link", name="WhatsApp Ajay Aghoa")
     assert "wa.me/917823024236" in team.get_attribute("href")
-    lead = app.page.get_by_role("link", name="WhatsApp Sunil Lead (lead)")
-    assert "wa.me/919000000001" in lead.get_attribute("href")
-    expect(app.page.get_by_role("button", name="WhatsApp Sampal Sutar")).to_be_disabled()
+    expect(app.page.get_by_text("Sampal Sutar")).to_have_count(0)
+    expect(app.page.get_by_role("link", name=re.compile("^WhatsApp "))).to_have_count(1)  # the driver box has its own "Open in WhatsApp"
+
+
+def test_message_lines_come_only_from_the_demo_boxes(app):
+    today = dt.date.today().isoformat()
+    driver = app.add("drivers", name="LAXMAN KOLHE", phone="7020172865")
+    car = app.add("vehicles", vehicle_no="MH21BV5248", model="BOLERO")
+    # a number saved elsewhere for the same name must not appear: only what is typed on the demo counts
+    app.add("trips", guest_name="Kalkiji", guest_phone="9000000009", direction="Arrival", date=today)
+    app.add("demo-sessions", date=today, start_time="06:00", pickup_time="06:00", location="Full", sampark_sutra="Sampark Person",
+            lead_by="Kalkiji", team_person="Ajay Aghoa", team_phone="7823024236", pickup_place="C2",
+            vehicle_id=car["id"], driver_id=driver["id"])
+    app.add("demo-sessions", date=today, start_time="09:00", pickup_time="09:00", location="Bare", driver_id=driver["id"])
+    app.go("demos")
+
+    def message(place):
+        own = app.page.locator("td[data-label='Event / Location']", has_text=re.compile("^" + place))
+        app.page.locator("tbody tr").filter(has=own).get_by_role("button", name="Message").click()
+        return app.page.locator("dialog textarea").first.input_value()
+
+    nl = chr(10)
+    full = message("Full")
+    assert full.split(nl + nl, 1)[1] == nl.join([
+        "Sampark Sutra : Sampark Person", "Lead by : Kalkiji", "Team lead person : Ajay Aghoa", "Mo. no : 7823024236",
+        "Pickup - C2", "Time - 06:00 AM", "MH 21 BV 5248 Bolero", "Driver - Laxman Kolhe", "Mo.no. 7020172865"])
+    assert "9000000009" not in full
+    app.page.get_by_role("button", name="Close").click()
+    bare = message("Bare")
+    for label in ("Sampark Sutra", "Lead by", "Team lead person", "Mo. no :", "Pickup"):
+        assert label not in bare
+    assert "Time - 09:00 AM" in bare and "Driver - Laxman Kolhe" in bare
+    expect(app.page.get_by_role("button", name="WhatsApp team lead person")).to_be_disabled()  # no Team lead mobile on this demo
 
 
 def test_phone_and_name_fill_each_other_but_never_overwrite_typed_values(app):
@@ -321,8 +357,8 @@ def test_autofill_in_expenses_and_demo_forms(app):
     app.go("demos")
     with app.page.expect_response("**/api/contacts"):
         app.page.get_by_role("button", name="+ Add demo session").click()
-    app.field("Team code mobile").fill("97305 45447")
-    expect(app.field("Team code person")).to_have_value("Nikhil")
+    app.field("Team lead mobile").fill("97305 45447")
+    expect(app.field("Team lead person")).to_have_value("Nikhil")
 
 
 def test_each_message_is_about_its_own_demo_only(app):

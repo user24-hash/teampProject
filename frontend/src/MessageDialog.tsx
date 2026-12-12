@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api, copyText, Row } from './api'
-import { Contact, phoneOf } from './contacts'
+import { useState } from 'react'
+import { copyText, Row } from './api'
 import { demoMessage } from './demos'
-import { MESSAGE } from './messageConfig'
 import { driverMessage, guestMessage, Lang, whatsappLink } from './messages'
 import Modal from './Modal'
 
@@ -66,26 +64,17 @@ export default function MessageDialog({ trip, vehicle, driver, onClose }:
   )
 }
 
-/** The demo message for the driver, and the same text for the team person, the lead and the fixed people in messageConfig. */
+/** The demo message for the driver, and the same text for the team lead person (their mobile is on the demo). */
 export function DemoMessages({ demo, vehicles, drivers }: { demo: Row; vehicles: Row[]; drivers: Row[] }) {
   const driver = drivers.find((d) => d.id === demo.driver_id)
   const text = demoMessage(demo, vehicles, drivers)
-  const [contacts, setContacts] = useState<Contact[]>([])
   const [group, setGroup] = useState(text)
   const [done, setDone] = useState('')
-  useEffect(() => {
-    api<Contact[]>('contacts').then(setContacts).catch(() => { /* the lead then has no number */ })
-  }, [])
-  const people = [
-    demo.team_person && { name: `${demo.team_person} (team)`, phone: demo.team_phone as string },
-    demo.lead_by && { name: `${demo.lead_by} (lead)`, phone: phoneOf(contacts, demo.lead_by) },
-    ...MESSAGE.demoGroup.map((p) => ({ name: p.name, phone: p.phone })),
-  ].filter(Boolean) as { name: string; phone: string }[]
   return (
     <>
       <MessageBox title={`To driver – ${driver?.name ?? ''}`} initial={text} phone={driver?.phone} />
       <div className="message">
-        <h3>Group message – team, lead and others</h3>
+        <h3>Group message – team lead person</h3>
         <textarea value={group} onChange={(e) => { setGroup(e.target.value); setDone('') }} rows={12} aria-label="Group message" />
         <div className="actions left">
           <button type="button" className="primary"
@@ -95,11 +84,11 @@ export function DemoMessages({ demo, vehicles, drivers }: { demo: Row; vehicles:
           <span className="muted">{done}</span>
         </div>
         <div className="actions left">
-          {people.map((p) => p.phone
-            ? <a key={p.name} className="button" href={whatsappLink(p.phone, group)} target="_blank" rel="noopener noreferrer">WhatsApp {p.name}</a>
-            : <button key={p.name} type="button" disabled title="No mobile number saved">WhatsApp {p.name}</button>)}
+          {demo.team_phone
+            ? <a className="button" href={whatsappLink(demo.team_phone, group)} target="_blank" rel="noopener noreferrer">WhatsApp {demo.team_person || 'team lead person'}</a>
+            : <button type="button" disabled title="No team lead mobile on this demo">WhatsApp {demo.team_person || 'team lead person'}</button>}
         </div>
-        {people.some((p) => !p.phone) && <small className="muted">A greyed button has no mobile number yet. The lead's number comes from earlier records; Sampal Sutar's is set in messageConfig.ts.</small>}
+        {!demo.team_phone && <small className="muted">Greyed: this demo has no Team lead mobile.</small>}
       </div>
     </>
   )

@@ -44,12 +44,14 @@ export function heading(demo: Row, cancelled = false, today = todayIso()): strin
   return [cancelled ? `${event} CANCELLED` : event, dayWord(demo.date, today), `Date - ${slashes(demo.date)}`].filter(Boolean).join('\n')
 }
 
-function block(demo: Row, number: string, vehicles: Row[], driver?: Row): string {
+/** Every line comes from a box of this demo (or its driver and vehicle); an empty box leaves its line out. */
+function block(demo: Row, vehicles: Row[], driver?: Row): string {
   const vehicle = vehicles.find((v) => v.id === demo.vehicle_id)
   return [
-    `${number}${demo.team_person}`.trim(),
-    demo.team_phone && `Mo. ${demo.team_phone}`,
-    demo.lead_by,
+    demo.sampark_sutra && `Sampark Sutra : ${demo.sampark_sutra}`,
+    demo.lead_by && `Lead by : ${demo.lead_by}`,
+    demo.team_person && `Team lead person : ${demo.team_person}`,
+    demo.team_phone && `Mo. no : ${demo.team_phone}`,
     demo.pickup_place && `Pickup - ${demo.pickup_place}`,
     demo.pickup_time && `Time - ${clock(demo.pickup_time)}`,
     vehicle && `${plate(vehicle.vehicle_no)} ${words(vehicle.model)}`.trim(),
@@ -61,5 +63,5 @@ function block(demo: Row, number: string, vehicles: Row[], driver?: Row): string
 /** The message for this one demo only (a cancelled one says so in its heading). */
 export function demoMessage(demo: Row, vehicles: Row[], drivers: Row[]): string {
   const driver = drivers.find((d) => d.id === demo.driver_id)
-  return [heading(demo, demo.status === 'Cancelled'), block(demo, '', vehicles, driver)].join('\n\n')
+  return [heading(demo, demo.status === 'Cancelled'), block(demo, vehicles, driver)].join('\n\n')
 }

@@ -385,8 +385,9 @@ def test_demo_sessions_pickup_warnings_and_message(app):
     expect(app.field("Pickup time")).to_have_value("06:00")
     app.field("Event / Location").fill("Lilasan Garden")
     app.field("Lead by").fill("Kalkki Ji")
-    app.field("Team code person").fill("Nikhil Satalkar")
-    app.field("Team code mobile").fill("9730545447")
+    app.field("Sampark sutra").fill("Rajesh Ji")
+    app.field("Team lead person").fill("Nikhil Satalkar")
+    app.field("Team lead mobile").fill("9730545447")
     app.field("Pickup place").fill("N5")
     app.choose("Vehicle", "MH21BF5859")
     app.field("Driver").select_option(str(driver["id"]))
@@ -395,7 +396,7 @@ def test_demo_sessions_pickup_warnings_and_message(app):
 
     row("Lilasan Garden").get_by_role("button", name="Message").click()
     expect(app.page.locator("dialog textarea").first).to_have_value(
-        "DEMO\nDate - 10/12/2026\n\nNikhil Satalkar\nMo. 9730545447\nKalkki Ji\nPickup - N5\nTime - 06:00 AM\n"
+        "DEMO\nDate - 10/12/2026\n\nSampark Sutra : Rajesh Ji\nLead by : Kalkki Ji\nTeam lead person : Nikhil Satalkar\nMo. no : 9730545447\nPickup - N5\nTime - 06:00 AM\n"
         "MH 21 BF 5859 Innova\nDriver - Navin\nMo.no. 7620599416")
     app.page.get_by_role("button", name="Close").click()
 
