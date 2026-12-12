@@ -4,6 +4,7 @@ import { Contact, nameOf, namesIn, phoneOf, phonesOf } from './contacts'
 import DateBox from './DateBox'
 import { hourBefore } from './demos'
 import Modal from './Modal'
+import TimeBox from './TimeBox'
 import { Field, SCREENS, Screen } from './screens'
 import VehiclePicker from './VehiclePicker'
 
@@ -167,6 +168,9 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
           {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       )
+    }
+    if (f.type === 'time') {
+      return <TimeBox value={value ?? ''} required={f.required} onChange={(v) => set(f.name, v)} />
     }
     if (f.type === 'date') {
       return <DateBox value={value ?? ''} required={f.required} onChange={(v) => set(f.name, v)} />

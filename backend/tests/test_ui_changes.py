@@ -370,3 +370,37 @@ def test_each_header_group_ends_with_its_own_summary_and_the_bottom_table_stays(
     app.filter_by("Paid to", "A")
     expect(app.page.locator(".grouped .group-summary")).to_have_count(1)
     expect(app.page.locator(".grouped .group-summary")).to_contain_text("Count 1")
+
+
+def test_times_are_typed_with_am_pm_the_same_on_every_computer(app):
+    app.go("demos")
+    app.page.get_by_role("button", name="+ Add demo session").click()
+
+    def period(label):
+        span = app.page.locator("span", has_text=re.compile("^" + label + r"( \*)?$"))
+        return app.page.locator("dialog label").filter(has=span).get_by_label("AM or PM")
+
+    expect(app.page.locator("dialog input[type=time]")).to_have_count(0)  # no browser time box: its look follows Windows
+    app.field("Start time").fill("6:30")  # typed digit by digit it is not rewritten under the cursor
+    expect(app.field("Start time")).to_have_value("6:30")
+    app.field("Start time").blur()
+    expect(app.field("Start time")).to_have_value("06:30")
+    expect(period("Start time")).to_have_value("AM")
+    expect(app.field("Pickup time")).to_have_value("05:30")  # an hour before
+    period("Start time").select_option("PM")
+    expect(app.field("Pickup time")).to_have_value("05:30")
+    expect(period("Pickup time")).to_have_value("PM")
+    app.field("Start time").fill("18:45")  # 24-hour typing still means 06:45 PM
+    app.field("Start time").blur()
+    expect(app.field("Start time")).to_have_value("06:45")
+    expect(period("Start time")).to_have_value("PM")
+    app.field("Start time").fill("99:99")
+    app.field("Event / Location").fill("Hall")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(1)  # not a time: not saved
+    app.field("Start time").fill("6:45")
+    period("Start time").select_option("PM")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    saved = [d for d in app.get("demo-sessions") if d["location"] == "Hall"][0]
+    assert saved["start_time"].startswith("18:45") and saved["pickup_time"].startswith("17:45")

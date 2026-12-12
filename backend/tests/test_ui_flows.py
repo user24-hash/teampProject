@@ -366,7 +366,7 @@ def test_vehicle_register_given_and_returned(app):
     app.row("Sumedha").get_by_role("button", name="Edit").click()
     app.field("Return time").fill("13:15")
     app.page.get_by_role("button", name="Save").click()
-    expect(app.row("Sumedha")).to_contain_text("13:15")
+    expect(app.row("Sumedha")).to_contain_text("01:15 PM")
     expect(app.row("Sumedha")).not_to_contain_text("Not returned")
     assert app.page.request.delete(f"{app.url}/api/vehicles/{car['id']}").status == 409
 
@@ -532,7 +532,7 @@ def test_vehicle_status_page(app):
     app.add("vehicle-register", date=today, person_name="Sumedha", vehicle_id=given)
     app.go("status")
     expect(app.row("MH21AA0001")).to_contain_text("Planned")
-    expect(app.row("MH21AA0001")).to_contain_text("10:00 · Arrival of Asha")
+    expect(app.row("MH21AA0001")).to_contain_text("10:00 AM · Arrival of Asha")
     expect(app.row("MH21AA0002")).to_contain_text("Free")
     expect(app.row("MH21AA0003")).to_contain_text("With staff")
     app.page.get_by_role("button", name="Free (1)").click()

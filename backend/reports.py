@@ -312,7 +312,7 @@ def guests_report(d: Data):
     tables = []
     for direction in ("Arrival", "Departure"):
         trips = sorted((t for t in d.within(d.trips) if t.direction == direction), key=_trip_when)
-        rows = [[t.date.isoformat() if t.date else "Awaited", t.time.strftime("%H:%M") if t.time else "",
+        rows = [[t.date.isoformat() if t.date else "Awaited", t.time.strftime("%I:%M %p") if t.time else "",
                  t.mode, t.guest_name, t.guest_count, t.from_place, t.to_place, d.vehicle_no(t),
                  d.driver_name(t.driver_id), t.status, t.remarks] for t in trips]
         tables.append(table(direction + "s", ["Date", "Time", "Mode", "Guest", "Guests", "From", "To",
@@ -340,7 +340,7 @@ def _capacity(d: Data):
 def teams_report(d: Data):
     teams = [[p.department, p.responsible_person, p.phone, p.strength,
               p.from_date.isoformat() if p.from_date else "", p.to_date.isoformat() if p.to_date else "",
-              p.from_location, p.pick_time.strftime("%H:%M") if p.pick_time else "",
+              p.from_location, p.pick_time.strftime("%I:%M %p") if p.pick_time else "",
               p.two_wh, p.four_wh, p.bus] for p in d.plans]
     need = [[name, needed, have, have - needed] for name, needed, have in _vehicle_need(d)]
     need.append(["Buses", sum(p.bus for p in d.plans), "Arrange separately", ""])

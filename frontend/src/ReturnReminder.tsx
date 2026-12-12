@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, Row, showDate } from './api'
+import { api, Row, showDate, showTime } from './api'
 import Modal from './Modal'
 
 const LATE_AFTER = 90 * 60_000 // first reminder: 1.5 hours after the taken time
@@ -42,7 +42,7 @@ export default function ReturnReminder() {
     <Modal title="Vehicle not returned" onClose={later}>
       <ul>
         {late.map((r) => (
-          <li key={r.id}><b>{r.number}</b>: {r.person_name}, taken {showDate(r.date)} at {r.time_out.slice(0, 5)}</li>
+          <li key={r.id}><b>{r.number}</b>: {r.person_name}, taken {showDate(r.date)} at {showTime(r.time_out)}</li>
         ))}
       </ul>
       <p className="muted">Fill the return time in Vehicle Register when the vehicle is back.</p>

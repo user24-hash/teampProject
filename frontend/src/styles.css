@@ -99,6 +99,10 @@ tr.warn td { background: var(--warn-soft); }
 
 .datebox { display: inline-flex; align-items: center; gap: 4px; }
 .datebox input[type=text] { width: 130px; min-width: 0; }
+.timebox { display: inline-flex; align-items: center; gap: 4px; }
+.timebox input[type=text] { width: 90px; min-width: 0; }
+.timebox select { width: auto; flex: none; }
+.timebox input:invalid:not(:placeholder-shown) { border-color: var(--bad); }
 .datebox input:invalid:not(:placeholder-shown) { border-color: var(--bad); }
 .datebox .calendar { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 36px; flex: none; }
 .datebox .calendar input { position: absolute; inset: 0; width: 100%; min-width: 0; height: 100%; opacity: 0; cursor: pointer; padding: 0; }

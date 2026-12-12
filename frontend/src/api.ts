@@ -37,6 +37,13 @@ export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN', { maximum
 /** 2026-12-10 -> 10-12-2026 */
 export const showDate = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('-') : '')
 
+/** 18:41 or 18:41:00 -> 06:41 PM, the same on every computer */
+export const showTime = (time?: string | null) => {
+  if (!time) return ''
+  const hour = Number(time.slice(0, 2))
+  return `${String(hour % 12 || 12).padStart(2, '0')}:${time.slice(3, 5)} ${hour < 12 ? 'AM' : 'PM'}`
+}
+
 /** The browser clipboard API does not work over plain http://<pc-ip>, so there is a fallback. */
 export async function copyText(text: string): Promise<boolean> {
   try {

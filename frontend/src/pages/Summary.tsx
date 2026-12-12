@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, copyText, rupees, showDate, todayIso } from '../api'
+import { api, copyText, rupees, showDate, showTime, todayIso } from '../api'
 import DateBox from '../DateBox'
 import StartImport from '../ImportDialog'
 import { LanguageSwitch } from '../MessageDialog'
@@ -59,7 +59,7 @@ function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: str
       {!info.trips.length && <p className="muted">None.</p>}
       <ul>
         {info.trips.map((t: any, i: number) => (
-          <li key={i}>{t.time || '--:--'} {t.direction}: {t.guest} · {t.car || <b className="bad">No car</b>}{t.driver && ` · ${t.driver}`}</li>
+          <li key={i}>{showTime(t.time) || '--:--'} {t.direction}: {t.guest} · {t.car || <b className="bad">No car</b>}{t.driver && ` · ${t.driver}`}</li>
         ))}
       </ul>
     </div>
@@ -115,7 +115,7 @@ function Trips({ title, trips }: { title: string; trips: any[] }) {
           <tbody>
             {trips.map((t, i) => (
               <tr key={i} className={t.car ? '' : 'warn'}>
-                <td data-label="When">{showDate(t.date)} {t.time}</td>
+                <td data-label="When">{showDate(t.date)} {showTime(t.time)}</td>
                 <td data-label="Guest">{t.guest}{t.count > 1 ? ` (${t.count})` : ''}</td>
                 <td data-label="Place">{t.place}</td>
                 <td data-label="Car">{t.car || <b className="bad">No car</b>}</td>

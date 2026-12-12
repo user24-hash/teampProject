@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import AdvancePanel from './AdvancePanel'
 import { advanceUse, sum } from './advances'
-import { api, Row, rupees, showDate, todayIso } from './api'
+import { api, Row, rupees, showDate, showTime, todayIso } from './api'
 import BillsDialog from './BillsDialog'
 import ColumnMenu, { Choice } from './ColumnMenu'
 import { demoWarnings } from './demos'
@@ -114,7 +114,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
     if (f.type === 'vehicle') return vehicles.find((x) => x.id === v)?.vehicle_no ?? ''
     if (f.type === 'driver') return drivers.find((x) => x.id === v)?.name ?? ''
     if (f.type === 'date') return showDate(v)
-    if (f.type === 'time') return v ? String(v).slice(0, 5) : ''
+    if (f.type === 'time') return showTime(v)
     if (f.type === 'bool') return v ? 'Yes' : 'No'
     if (f.type === 'number') return typeof v === 'number' ? v.toLocaleString('en-IN') : ''
     return v ?? ''

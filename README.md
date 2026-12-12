@@ -28,6 +28,7 @@ One line for each demo, with its vehicle and driver. The pickup time is filled i
 - The message starts with the event's name (Event type, e.g. DEMO), then TODAY or TOMORROW when it is one of those days, then the date as `Date - 13/12/2026`.
 - **Message** also has a **Group message**: the same text, with a WhatsApp button for the team person, the lead (number taken from earlier records) and Sampal Sutar. Put Sampal Sutar's mobile number in `frontend/src/messageConfig.ts` (`demoGroup`) to switch that button on; until then it is greyed.
 - **Names and phones fill each other** on the demo, guest trip, expense, driver and action plan forms: a name typed before brings its latest phone, a full phone number brings its name. Only an empty box (or one the form filled itself) is filled; what you typed is never replaced.
+- **Times** are typed as `hh:mm` with an AM / PM choice (typing `18:30` means 06:30 PM), and shown as `06:30 PM` in every list, on the Dashboard, in Vehicle Status and in the Excel reports. This is the same on every computer; the browser's own time box is not used because it follows each PC's Windows settings.
 - Cars on demos are not counted as free on the Dashboard.
 
 ## Vehicle Register

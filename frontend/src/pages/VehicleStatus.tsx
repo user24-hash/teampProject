@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, Row, showDate, todayIso } from '../api'
+import { api, Row, showDate, showTime, todayIso } from '../api'
 import DateBox from '../DateBox'
 
 const STATES = ['All', 'Free', 'Planned', 'With staff']
@@ -70,7 +70,7 @@ export default function VehicleStatus() {
                   {out && <div>{out.person_name} since {showDate(out.date)}{out.driver_id ? ` · ${nameOf(out.driver_id)}` : ''}</div>}
                   {own.map((b) => (
                     <div key={b.what + b.id}>
-                      {b.at ? b.at.slice(0, 5) : 'No time'} · {b.what}{b.driver_id ? ` · ${nameOf(b.driver_id)}` : ''}{b.status === 'Done' && ' (done)'}
+                      {b.at ? showTime(b.at) : 'No time'} · {b.what}{b.driver_id ? ` · ${nameOf(b.driver_id)}` : ''}{b.status === 'Done' && ' (done)'}
                     </div>
                   ))}
                 </td>
