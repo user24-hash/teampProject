@@ -15,7 +15,7 @@ def test_advance_counts_expenses_by_itself(app):
     expense(app, 600, "Anand")
     app.go("expenses")
     expect(app.page.get_by_text("Paid from")).to_have_count(0)
-    button(app, "Advances").click()
+    app.page.get_by_role("button", name="Advances", exact=True).click()
     box = app.page.locator(".advances")
     expect(box.locator("tbody tr")).to_have_count(2)
     box.locator("tbody tr").filter(has_text="01-12-2026").get_by_role("button", name="Show (1)").click()
@@ -54,6 +54,6 @@ def test_phone_buttons_are_readable_and_screens_switch(app):
     expect(box).to_have_count(0)
     for place in (app.row("Raju"), box):
         if place is box:
-            button(app, "Advances").click()
+            app.page.get_by_role("button", name="Advances", exact=True).click()
         edit = place.get_by_role("button", name="Edit").bounding_box()
         assert edit["width"] > edit["height"], edit  # not squeezed to one letter per line

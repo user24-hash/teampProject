@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sum } from '../advances'
 import { api, Row, rupees, showDate } from '../api'
-import DateBox from '../DateBox'
-import FieldFilters from '../FieldFilters'
+import ColumnMenu from '../ColumnMenu'
 import GroupedExpenses from '../GroupedExpenses'
 import RecordForm from '../RecordForm'
 import { SCREENS } from '../screens'
@@ -28,7 +27,7 @@ export default function PoView() {
       .catch((err) => setError(err.message)), [])
   useEffect(() => { load() }, [load])
 
-  const back = <a className="button" href="#/money">← Back to Money</a>
+  const back = <a className="button" href="#/money/pos">← Back to POs</a>
   if (error) return <p className="error">{error}</p>
   if (!data) return <p className="muted">Loading…</p>
   const { entries, expenses, bills, headers, vehicles, drivers } = data
@@ -38,6 +37,21 @@ export default function PoView() {
   const lines = all.filter((x) => (!from || x.date >= from) && (!to || x.date <= to)
     && Object.entries(filters).every(([name, v]) => !v || String(x[name]) === v))
   const filtered = Boolean(from || to || Object.values(filters).some(Boolean))
+
+  /** The ▾ menu of a column heading: its values in this PO to pick from, and a date range on the date. */
+  const menu = (field: string, label: string) => {
+    if (field === 'date') {
+      return <ColumnMenu label={label} kind="date" range={{ from, to, onFrom: setFrom, onTo: setTo }} />
+    }
+    const date = field === 'bill_date'
+    const used = [...new Set(all.map((x) => x[field]).filter((v) => v !== null && v !== undefined && v !== ''))]
+    const picked = filters[field]
+    if (picked && !used.some((v) => String(v) === picked)) used.push(picked)
+    const choices = used.map((v) => ({ value: String(v), label: date ? showDate(String(v)) : typeof v === 'number' ? v.toLocaleString('en-IN') : String(v) }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
+    return <ColumnMenu label={label} kind={field === 'qty' || field === 'amount' ? 'number' : date ? 'date' : 'text'}
+      choices={choices} value={filters[field] ?? ''} onPick={(v) => setFilters({ ...filters, [field]: v })} />
+  }
 
   const billsOf = (line: Row) => bills.filter((b) => b.expense_id === line.id)
   const photos = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
@@ -54,7 +68,7 @@ ${effect}
 The expense stays in Expenses as "Not billed".`)) return
     try {
       const done = await api<{ po_removed: boolean }>('money/remove-from-po', 'POST', { expense_id: line.id })
-      if (done.po_removed) window.location.hash = '#/money'
+      if (done.po_removed) window.location.hash = '#/money/pos'
       else await load()
     } catch (err) {
       window.alert((err as Error).message)
@@ -74,7 +88,7 @@ ${effect}${lost}
 The history keeps a copy${photos ? ' of the entry, not of the photos' : ''}.`)) return
     try {
       await api(`expenses/${line.id}?rev=${line.rev}`, 'DELETE')
-      if (onlyLine) window.location.hash = '#/money'
+      if (onlyLine) window.location.hash = '#/money/pos'
       else await load()
     } catch (err) {
       window.alert((err as Error).message)
@@ -112,13 +126,11 @@ The history keeps a copy${photos ? ' of the entry, not of the photos' : ''}.`)) 
       {!all.length ? <p className="notice">No expense detail: this PO was typed in or imported without expense lines.</p> : (
         <>
           <div className="filters">
-            <label>From <DateBox value={from} onChange={setFrom} /></label>
-            <label>To <DateBox value={to} onChange={setTo} /></label>
-            <FieldFilters fields={SCREENS.expenses.fields} rows={all} values={filters} onChange={setFilters} />
-            {filtered && <button onClick={() => { setFrom(''); setTo(''); setFilters({}) }}>Clear filters</button>}
+            {filtered ? <button onClick={() => { setFrom(''); setTo(''); setFilters({}) }}>Clear all filters</button>
+              : <span className="muted">Use ▾ on a column heading to filter it.</span>}
             <span className="muted">{lines.length} rows</span>
           </div>
-          {lines.length ? <GroupedExpenses lines={lines} headers={headers} hasBill={(x) => billsOf(x).length > 0}
+          {lines.length ? <GroupedExpenses lines={lines} headers={headers} hasBill={(x) => billsOf(x).length > 0} menu={menu}
             actions={(x) => (
               <>
                 <button onClick={() => setEditing(x)}>Edit</button>

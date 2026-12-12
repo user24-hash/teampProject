@@ -18,6 +18,8 @@ export interface Field {
   total?: boolean
   /** suggest values already used, to avoid new spellings */
   suggest?: boolean
+  /** a line of help under the box on the form */
+  hint?: string
 }
 
 export interface Screen {
@@ -106,7 +108,7 @@ export const SCREENS = {
     dateFilter: true,
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
-      { name: 'bill_date', label: 'Bill date (paid on)', type: 'date' }, // never filled in by itself
+      { name: 'bill_date', label: 'Bill date', type: 'date', hint: 'The day the bill was paid. Left empty unless you fill it in.' },
       { name: 'category', label: 'Header', type: 'category', default: 'Diesel', filter: true },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '2W', '4W'], filter: true },
       { name: 'vehicle_no', label: 'Vehicle no.', type: 'vehicleno' },
@@ -114,7 +116,6 @@ export const SCREENS = {
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true, total: true },
       { name: 'paid_to', label: 'Paid to', suggest: true },
       { name: 'phone', label: 'Contact no.' },
-      { name: 'particulars', label: 'Particulars' },
       { name: 'remarks', label: 'Remarks' },
     ],
   } as Screen,
@@ -130,16 +131,17 @@ export const SCREENS = {
       { name: 'note', label: 'Note' },
     ],
   } as Screen,
-  money: {
-    title: 'Advances and POs',
-    singular: 'advance or PO',
+  /** The POs tab of Money. A PO made from expenses is created there; a typed one has no expense lines. */
+  pos: {
+    title: 'POs',
+    singular: 'PO without lines',
     endpoint: 'money-entries',
+    fixed: { kind: 'PO' },
     dateFilter: true,
     fields: [
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
-      { name: 'kind', label: 'Type', type: 'select', options: ['Advance', 'PO'], default: 'Advance', filter: true },
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true, total: true },
-      { name: 'po_no', label: 'PO no.' }, // left empty on a PO, the server numbers it
+      { name: 'po_no', label: 'PO no.' }, // left empty, the server numbers it
       { name: 'note', label: 'Note' },
     ],
   } as Screen,
@@ -157,7 +159,7 @@ export const SCREENS = {
     ],
   } as Screen,
   drivers: {
-    title: 'Drivers',
+    title: 'Drivers Master',
     singular: 'driver',
     endpoint: 'drivers',
     fields: [
@@ -210,7 +212,7 @@ export const SCREENS = {
     endpoint: 'expense-categories',
     fields: [
       { name: 'name', label: 'Name', required: true },
-      { name: 'unit', label: 'Quantity unit', type: 'select', options: ['', 'L', 'kg'] },
+      { name: 'unit', label: 'Quantity unit', type: 'select', options: ['', 'L', 'kg', 'Nos'] },
       { name: 'active', label: 'Active', type: 'bool', default: true },
     ],
   } as Screen,

@@ -49,7 +49,7 @@ export default function MakePO({ lines, ticked, onClose, onDone }:
               {lines.slice(0, shown).map((x) => (
                 <label key={x.id}>
                   <input type="checkbox" checked={chosen.has(x.id)} onChange={(e) => toggle(x.id, e.target.checked)} />
-                  <span>{showDate(x.date)} · {x.category}{x.vehicle_no && ` · ${x.vehicle_no}`}{x.paid_to && ` · ${x.paid_to}`}{x.particulars && ` · ${x.particulars}`}</span>
+                  <span>{showDate(x.date)} · {x.category}{x.vehicle_no && ` · ${x.vehicle_no}`}{x.paid_to && ` · ${x.paid_to}`}</span>
                   <b>{rupees(x.amount)}</b>
                 </label>
               ))}

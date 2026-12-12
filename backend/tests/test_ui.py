@@ -85,6 +85,24 @@ class App:
     def row(self, text):
         return self.page.locator("tbody tr:not(.advances tr):not(.pay tr)").filter(has_text=text)
 
+    def column_menu(self, column):
+        """Opens the sort and filter panel in a column heading."""
+        self.page.locator("thead").get_by_role("button", name=re.compile("^" + re.escape(column) + ": sort and filter")).first.click()
+        return self.page.get_by_role("dialog", name=re.compile("^" + re.escape(column) + ": sort and filter"))
+
+    def filter_by(self, column, value):
+        """Filters a table to one value, from its column heading."""
+        self.column_menu(column).get_by_role("option", name=value, exact=True).click()
+
+    def date_range(self, column, start="", end=""):
+        """Types a From / To in a date column's heading; the panel is left open."""
+        panel = self.column_menu(column)
+        if start:
+            panel.locator("label", has_text="From").locator("input[type=text]").fill(start)
+        if end:
+            panel.locator("label", has_text="To").locator("input[type=text]").fill(end)
+        return panel
+
     def choose(self, label, text):
         """Picks a vehicle in the searchable list: type to search, then click the option."""
         self.field(label).click()
@@ -279,13 +297,13 @@ def test_dates_amounts_headings_and_labels(app):
     expect(app.page.locator("tbody tr:not(.advances tr)").first).to_contain_text("01-12-2026")
     expect(app.page.locator("tbody tr:not(.advances tr)").first).to_contain_text("1,40,000")
     expect(app.page.get_by_label("Search Expenses")).to_be_visible()
-    app.page.locator(".filters input[type=date]").first.fill("2026-12-01")
+    app.date_range("Date", start="2026-12-01")
     expect(app.page.locator(".datebox input[type=text]").first).to_have_value("01-12-2026")
     app.go("reports")
     expect(app.page.locator("tbody")).to_contain_text("01-12-2026")
     expect(app.page.locator("tbody")).not_to_contain_text("2026-12-01")
     app.go("money")
-    expect(app.page.locator("h1")).to_have_text("Money")
+    expect(app.page.locator("h1")).to_have_text("Money & Expenses")
 
 
 def test_summary_shows_a_short_list_first(app):
@@ -321,7 +339,7 @@ def test_no_sideways_scrolling_at_other_widths(app, width):
     trip(app, "Prathana Ji, Chaitanya Ji, Vivekanand Ji", vehicle_id=car["id"], driver_id=driver["id"],
          from_place="Chhatrapati Sambhajinagar airport", to_place="Pratap Nagar residence", remarks="Two large bags")
     app.add("expenses", date="2026-12-01", category="Repair & Maint", amount=125000, qty=30.16, vehicle_no="MH21BQ5859",
-            paid_to="NAVNATH NANNAVRE", phone="9049109944", particulars="AUTO FARE - BADNAPUR", remarks="CS PAID - 02/12/26")
+            paid_to="NAVNATH NANNAVRE", phone="9049109944", remarks="AUTO FARE - BADNAPUR; CS PAID - 02/12/26")
     app.page.set_viewport_size({"width": width, "height": 800})
     for page_name in ("summary", "arrivals", "expenses", "vehicles", "drivers", "attendance", "plan"):
         app.go(page_name)

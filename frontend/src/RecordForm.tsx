@@ -179,6 +179,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
             <label key={f.name} className={f.type === 'bool' ? 'check' : ''}>
               <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}{f.required && ' *'}</span>
               {input(f)}
+              {f.hint && <small className="muted">{f.hint}</small>}
               {f.name === 'bill_date' && values.bill_date && values.date && values.bill_date > values.date && (
                 <small className="bad">The bill date is later than the expense date. Check both.</small>
               )}

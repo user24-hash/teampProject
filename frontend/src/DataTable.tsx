@@ -4,10 +4,9 @@ import AdvancePanel from './AdvancePanel'
 import { advanceUse, sum } from './advances'
 import { api, Row, rupees, showDate, todayIso } from './api'
 import BillsDialog from './BillsDialog'
-import DateBox from './DateBox'
+import ColumnMenu, { Choice } from './ColumnMenu'
 import { demoMessage, demoWarnings } from './demos'
 import EntryHistory from './EntryHistory'
-import FieldFilters from './FieldFilters'
 import GroupedExpenses from './GroupedExpenses'
 import MakePO from './MakePO'
 import MessageDialog, { MessageBox } from './MessageDialog'
@@ -16,8 +15,11 @@ import RecordForm from './RecordForm'
 import { Field, Screen } from './screens'
 import useDelayed from './useDelayed'
 
-export default function DataTable({ screen, onChanged, sub }:
-  { screen: Screen; onChanged?: () => void; sub?: boolean }) {
+export default function DataTable({ screen, onChanged, sub, view: forcedView, onView, initialFilters }:
+  { screen: Screen; onChanged?: () => void; sub?: boolean
+    /** the Expenses / Advances choice, when the page around it makes it */
+    view?: 'expenses' | 'advances'; onView?: (view: 'expenses' | 'advances') => void
+    initialFilters?: Record<string, string> }) {
   const isTrip = screen.endpoint === 'trips'
   const isExpense = screen.endpoint === 'expenses'
   const isDemo = screen.endpoint === 'demo-sessions'
@@ -28,6 +30,8 @@ export default function DataTable({ screen, onChanged, sub }:
   const [entries, setEntries] = useState<Row[]>([])
   // Every expense, whatever the search shows: used for the advances box and the PO list.
   const [everyExpense, setEveryExpense] = useState<Row[]>([])
+  // Every row of this screen, whatever the filters say: the column menus list their values from it.
+  const [allRows, setAllRows] = useState<Row[]>([])
   const [balance, setBalance] = useState<number | null>(null)
   const [makingPO, setMakingPO] = useState(false)
   const [bills, setBills] = useState<Row[]>([])
@@ -36,11 +40,13 @@ export default function DataTable({ screen, onChanged, sub }:
   // Every demo, guest trip and attendance mark, whatever the search shows: for the warnings and the message.
   const [bookings, setBookings] = useState<{ demos: Row[]; marks: Row[] }>({ demos: [], marks: [] })
   const [historyOf, setHistoryOf] = useState<number | null>(null)
-  const [view, setView] = useState<'expenses' | 'advances'>('expenses')
+  const [ownView, setOwnView] = useState<'expenses' | 'advances'>('expenses')
+  const view = forcedView ?? ownView
+  const setView = onView ?? setOwnView
   const [q, setQ] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>(initialFilters ?? {})
   const [sort, setSort] = useState<{ name: string; down: boolean }>(
     // Money lists start with the newest; trips with the earliest.
     { name: screen.dateFilter ? 'date' : 'id', down: Boolean(screen.dateFilter) && !isTrip })
@@ -62,7 +68,7 @@ export default function DataTable({ screen, onChanged, sub }:
     // Replies can arrive out of order; only the newest request may update the screen.
     const request = ++latest.current
     try {
-      const [list, v, d, e, every, money, photos, booked, kinds] = await Promise.all([
+      const [list, v, d, e, every, money, photos, booked, kinds, whole] = await Promise.all([
         api<Row[]>(`${screen.endpoint}?${query}`),
         api<Row[]>('vehicles'),
         api<Row[]>('drivers'),
@@ -72,6 +78,7 @@ export default function DataTable({ screen, onChanged, sub }:
         isExpense ? api<Row[]>('bills') : Promise.resolve([] as Row[]),
         isDemo ? Promise.all(['demo-sessions', 'attendance'].map((name) => api<Row[]>(name))) : Promise.resolve([[], []] as Row[][]),
         isExpense ? api<Row[]>('expense-categories') : Promise.resolve([] as Row[]),
+        isExpense ? Promise.resolve([] as Row[]) : api<Row[]>(`${screen.endpoint}?${new URLSearchParams(screen.fixed)}`),
       ])
       if (request !== latest.current) return
       setRows(list)
@@ -82,6 +89,7 @@ export default function DataTable({ screen, onChanged, sub }:
       setBalance(money && money.balance)
       setBills(photos)
       setCategories(kinds)
+      setAllRows(whole)
       setBookings({ demos: booked[0], marks: booked[1] })
       // Ticks follow the saved data: amounts are refreshed and deleted lines drop out.
       if (isExpense) setPicked((old) => new Map(every.filter((r) => old.has(r.id)).map((r) => [r.id, r.amount])))
@@ -111,6 +119,20 @@ export default function DataTable({ screen, onChanged, sub }:
     if (f.type === 'number') return typeof v === 'number' ? v.toLocaleString('en-IN') : ''
     return v ?? ''
   }
+
+  /** What a column's menu offers to pick: the values in use, as they read on screen. */
+  function choicesOf(f: Field): Choice[] | undefined {
+    if (f.type === 'bool') return [{ value: 'True', label: 'Yes' }, { value: 'False', label: 'No' }]
+    if (f.type === 'category') return categories.map((c) => ({ value: c.name as string, label: c.name as string }))
+    if (f.type === 'select' && f.options) return f.options.filter(Boolean).map((o) => ({ value: o, label: o }))
+    const used = [...new Set((isExpense ? everyExpense : allRows).map((r) => r[f.name]).filter((v) => v !== null && v !== undefined && v !== ''))]
+    const picked = filters[f.name]
+    if (picked && !used.some((v) => String(v) === picked)) used.push(picked) // still shown after its last row is gone
+    return used.map((v) => ({ value: String(v), label: String(display({ [f.name]: v }, f)) }))
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
+  }
+  const poChoices: Choice[] = [{ value: 'None', label: 'Not billed' },
+    ...entries.filter((e) => e.kind === 'PO').map((e) => ({ value: String(e.id), label: `${e.po_no || 'without a number'} · ${showDate(e.date)}` }))]
 
   const columns = screen.fields.filter((f) => f.list !== false)
   const sorted = [...rows].sort((a, b) => {
@@ -205,7 +227,7 @@ export default function DataTable({ screen, onChanged, sub }:
 
   return (
     <section>
-      {isExpense && (
+      {isExpense && !forcedView && (
         <div className="tabs switch-view" role="group" aria-label="Choose screen">
           <button aria-pressed={!showAdvances} className={showAdvances ? '' : 'primary'} onClick={() => setView('expenses')}>Expenses</button>
           <button aria-pressed={showAdvances} className={showAdvances ? 'primary' : ''} onClick={() => setView('advances')}>Advances</button>
@@ -245,33 +267,8 @@ export default function DataTable({ screen, onChanged, sub }:
       </div>
       <div className="filters">
         <input type="search" placeholder="Search…" aria-label={`Search ${screen.title}`} value={q} onChange={(e) => setQ(e.target.value)} />
-        {screen.dateFilter && (
-          <>
-            <label>From <DateBox value={from} onChange={setFrom} /></label>
-            <label>To <DateBox value={to} onChange={setTo} /></label>
-          </>
-        )}
-        {screen.fields.filter((f) => f.filter).map((f) => (
-          <label key={f.name}>{f.label}{' '}
-            <select value={filters[f.name] ?? ''} onChange={(e) => setFilters({ ...filters, [f.name]: e.target.value })}>
-              <option value="">All</option>
-              {(f.type === 'category' ? categories.map((c) => c.name as string) : f.options!.filter(Boolean)).map((o) => <option key={o}>{o}</option>)}
-            </select>
-          </label>
-        ))}
-        {isExpense && (
-          <>
-            <FieldFilters fields={screen.fields.filter((f) => !f.filter)} rows={everyExpense} values={filters} onChange={setFilters} />
-            <label>PO
-              <select aria-label="PO" value={filters.po_id ?? ''} onChange={(e) => setFilters({ ...filters, po_id: e.target.value })}>
-                <option value="">All</option>
-                <option value="None">Not billed</option>
-                {entries.filter((e) => e.kind === 'PO').map((e) => <option key={e.id} value={e.id}>{e.po_no || 'without a number'} · {showDate(e.date)}</option>)}
-              </select>
-            </label>
-            {filtered && <button onClick={() => { setQ(''); setFrom(''); setTo(''); setFilters({}) }}>Clear filters</button>}
-          </>
-        )}
+        {filtered && <button onClick={() => { setQ(''); setFrom(''); setTo(''); setFilters({}) }}>Clear all filters</button>}
+        {!filtered && <span className="muted">Use ▾ on a column heading to sort or filter it.</span>}
         {filters.paid_from && <button onClick={() => setFilters({ ...filters, paid_from: '' })}>Showing one advance · show all</button>}
         <span className="muted">{rows.length} rows</span>
       </div>
@@ -290,13 +287,26 @@ export default function DataTable({ screen, onChanged, sub }:
               )}
               {columns.map((f) => (
                 <th key={f.name} className={f.type === 'number' ? 'num' : ''}>
-                  <button className="sort" onClick={() => setSort({ name: f.name, down: sort.name === f.name && !sort.down })}>
-                    {f.label}{sort.name === f.name ? (sort.down ? ' ▼' : ' ▲') : ''}
-                  </button>
+                  <span className="headcell">
+                    <button className="sort" onClick={() => setSort({ name: f.name, down: sort.name === f.name && !sort.down })}>
+                      {f.label}{sort.name === f.name ? (sort.down ? ' ▼' : ' ▲') : ''}
+                    </button>
+                    <ColumnMenu label={f.label} kind={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                      choices={screen.dateFilter && f.name === 'date' ? undefined : choicesOf(f)}
+                      value={filters[f.name] ?? ''} onPick={(v) => setFilters({ ...filters, [f.name]: v })}
+                      range={screen.dateFilter && f.name === 'date' ? { from, to, onFrom: setFrom, onTo: setTo } : undefined}
+                      sort={{ dir: sort.name === f.name ? (sort.down ? 'down' : 'up') : '', onSort: (down) => setSort({ name: f.name, down }) }} />
+                  </span>
                 </th>
               ))}
-              {isExpense && <th>PO</th>}
-              <th></th>
+              {isExpense && (
+                <th>
+                  <span className="headcell">PO
+                    <ColumnMenu label="PO" choices={poChoices} value={filters.po_id ?? ''} onPick={(v) => setFilters({ ...filters, po_id: v })} />
+                  </span>
+                </th>
+              )}
+              <th className="actions-col">Action</th>
             </tr>
           </thead>
           <tbody>

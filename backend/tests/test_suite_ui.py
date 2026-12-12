@@ -42,11 +42,10 @@ def test_NAV_01_menu_headings_for_attendance_and_history(app):
 
 def test_MON_03_warning_only_when_crossing_zero(app):
     advance(app, 100)
-    app.go("money")
+    app.go("money/pos")
     for amount in ("300", "50"):
-        button(app.page, "+ Add advance or PO").click()
+        button(app.page, "+ Add PO without lines").click()
         app.field("Date").fill(day(0))
-        app.field("Type").select_option("PO")
         app.field("Amount ₹").fill(amount)
         save(app)
         expect(app.page.locator("dialog")).to_have_count(0)
@@ -204,9 +203,9 @@ def test_TRIP_04_05_07_order_no_car_and_filters(app):
     expect(rows).to_have_text([re.compile(n) for n in ("Morning", "Evening", "Late", "Awaited")])
     expect(rows.first).to_contain_text("No car")
     expect(app.page.locator("main tfoot")).to_contain_text("7")
-    app.page.get_by_role("button", name=re.compile("Arrival date")).click()
+    app.page.locator("th button.sort", has_text="Arrival date").click()
     expect(rows).to_have_text([re.compile(n) for n in ("Late", "Evening", "Morning", "Awaited")])
-    app.page.locator(".filters select").first.select_option("Flight")
+    app.filter_by("Mode", "Flight")
     expect(rows).to_have_count(1)
     href = app.page.get_by_role("link", name="⬇ Export to Excel").get_attribute("href")
     assert parse_qs(urlparse(href).query)["mode"] == ["Flight"]

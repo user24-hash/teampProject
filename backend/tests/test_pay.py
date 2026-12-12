@@ -40,7 +40,7 @@ def test_monthly_salary_part_and_extra_payment(client):
     assert pay(client, "salary", driver, 1000, up_to=day(5), seen=1500, from_store=True).status_code == 201
     line = client.get("/api/expenses").json()[0]
     assert (line["category"], line["paid_to"], line["amount"], line["from_store"]) == ("Driver Salary", "Navin", 1000, True)
-    assert "2.5 days" in line["particulars"]
+    assert "2.5 days" in line["remarks"]
     assert (account(client)["to_pay"], account(client)["carried"]) == (500, 500)
 
     # paid days are closed, and the same money cannot be paid from an old screen

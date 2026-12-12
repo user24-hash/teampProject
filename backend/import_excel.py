@@ -233,15 +233,15 @@ class Importer:
                 self.notes.append(f"Expenses row {index}: unknown category '{get('category')}', saved as Other.")
             no, vehicle = self.match_vehicle(get("no"))
             wheels = {"2WH": "2W", "4WH": "4W"}.get(get("wheels").upper(), vehicle.wheels if vehicle else "")
-            particulars = get("part")
+            particulars = get("part")  # Expenses no longer has a Particulars field: it is kept in the remarks
             if no and not any(c.isdigit() for c in no):
                 # "ENGINE SWITCH" or "JALNA-CSN" was typed in the number column
                 particulars, no = " - ".join(p for p in (particulars, no) if p), ""
-            remarks = [get("remark"), get("extra") if "PO SUBMITTED" not in get("extra").upper() else ""]
+            remarks = [particulars, get("remark"), get("extra") if "PO SUBMITTED" not in get("extra").upper() else ""]
             blocks[-1]["lines"].append(self.add(Expense(
                 date=day, category=category, wheels=wheels, vehicle_no=no,
                 qty=number(row.get(layout["qty"])) or None, amount=amount,
-                paid_to=fix_person(get("paid")), phone=get("phone"), particulars=particulars,
+                paid_to=fix_person(get("paid")), phone=get("phone"),
                 remarks="; ".join(r for r in remarks if r))))
             if no and not vehicle:
                 self.notes.append(f"Expenses row {index}: vehicle {no} is not in Vehicle Master.")

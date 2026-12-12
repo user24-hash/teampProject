@@ -33,12 +33,12 @@ const PAGES: [string, string, () => ReactNode][] = [
   ['departures', '', () => <Guests view="departures" />], // no menu item: reached by the switch
   ['demos', 'Demo Sessions', () => <DataTable screen={SCREENS.demos} />],
   ['status', 'Vehicle Status', () => <VehicleStatus />],
-  ['expenses', 'Expenses', () => <DataTable screen={SCREENS.expenses} />],
-  ['money', 'Money', () => <Money />],
+  ['expenses', '', () => <Money />], // no menu item: the first tab of Money
+  ['money', 'Money & Expenses', () => <Money />],
   ['po', '', () => <PoView />], // no menu item: opened from a PO on the Money screen
   ['categories', 'Expense Header Master', () => <DataTable screen={SCREENS.categories} />],
   ['vehicles', 'Vehicle Master', () => <VehicleMaster key="list" start="list" />],
-  ['drivers', 'Drivers', () => <DataTable screen={SCREENS.drivers} />],
+  ['drivers', 'Drivers Master', () => <DataTable screen={SCREENS.drivers} />],
   ['register', 'Vehicle Register', () => <DataTable screen={SCREENS.register} />],
   ['hires', '', () => <VehicleMaster key="rent" start="rent" />], // no menu item: a tab of Vehicle Master
   ['attendance', 'Attendance', () => <Attendance />],
@@ -50,8 +50,7 @@ const PAGES: [string, string, () => ReactNode][] = [
 // The order of the side menu; the titles come from PAGES.
 const MENU: [string, string[]][] = [
   ['', ['summary']],
-  ['Daily work', ['arrivals', 'demos', 'status', 'register', 'attendance']],
-  ['Money', ['expenses', 'money']],
+  ['Daily work', ['arrivals', 'demos', 'status', 'register', 'attendance', 'money']],
   ['Masters', ['vehicles', 'drivers', 'categories']],
   ['Other', ['plan', 'reports', 'history']],
 ]
@@ -72,7 +71,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
   const [key, , render] = PAGES.find(([k]) => k === page.split('/')[0]) ?? PAGES[0]
-  const menu = key === 'departures' ? 'arrivals' : key === 'po' ? 'money' : key === 'hires' ? 'vehicles' : key
+  const menu = key === 'departures' ? 'arrivals' : key === 'po' || key === 'expenses' ? 'money' : key === 'hires' ? 'vehicles' : key
   // On a narrow screen the menu slides sideways; keep the open page in view.
   useEffect(() => { document.querySelector('nav a.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }) }, [key])
   return (

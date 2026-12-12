@@ -130,7 +130,6 @@ class ExpenseBase(Input):
     amount: float = Field(ge=0)
     paid_to: str = ""
     phone: str = ""
-    particulars: str = ""
     remarks: str = ""
     # The day the bill was paid; the entry is often made a few days later. Optional, never filled in by itself.
     bill_date: Optional[dt.date] = None
@@ -216,7 +215,7 @@ class ExpenseCategoryBase(Input):
     active: bool = True
 
     _name = field_validator("name")(_required)
-    _unit = field_validator("unit")(lambda v: _one_of(v, ["", "L", "kg"]))
+    _unit = field_validator("unit")(lambda v: _one_of(v, ["", "L", "kg", "Nos"]))
 
 
 class ExpenseCategory(ExpenseCategoryBase, table=True):

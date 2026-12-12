@@ -248,7 +248,7 @@ table.compact { max-width: 640px; }
 }
 @media print {
   @page { size: A4 landscape; margin: 8mm; }
-  .topbar, nav, .toolbar button, .toolbar a, .toolbar select, .advances, .tabs, .filters, .row-actions { display: none !important; }
+  .topbar, nav, .toolbar button, .toolbar a, .toolbar select, .advances, .tabs, .filters, .row-actions, th.actions-col, .colmenu, .colpanel { display: none !important; }
   body { background: #fff; font-size: 11px; }
   .layout { display: block; }
   main { padding: 0; }
@@ -284,3 +284,37 @@ table.compact { max-width: 640px; }
 .picker li.muted { cursor: default; }
 .picker li.register { border-top: 1px solid var(--line); padding: 4px; cursor: default; position: sticky; bottom: 0; background: #fff; }
 .picker li.register button { width: 100%; text-align: left; }
+
+/* Column heading menus: sort and filter from the heading itself */
+.headcell { display: inline-flex; align-items: center; gap: 2px; }
+button.colmenu { border: 0; background: none; padding: 0 4px; min-height: 0; color: var(--th); cursor: pointer; font-size: 11px; line-height: 1.6; border-radius: 3px; }
+button.colmenu:hover, button.colmenu[aria-expanded="true"] { background: var(--line); }
+button.colmenu.on { background: var(--btn); color: #fff; }
+.colpanel { position: fixed; z-index: 50; width: 260px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; color: var(--ink); font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; }
+.colpanel .colsort { display: flex; gap: 6px; margin-bottom: 8px; }
+.colpanel .colsort button { flex: 1; font-size: 12px; }
+.colpanel .colsort button[aria-pressed="true"] { background: var(--btn); color: #fff; border-color: transparent; }
+.colpanel .colrange label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--muted); }
+.colpanel input[type=search] { width: 100%; margin-bottom: 6px; }
+.colpanel ul { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.colpanel li.muted { padding: 6px 10px; }
+.colpanel li button { display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: 0; padding: 6px 10px; min-height: 0; }
+.colpanel li button:hover { background: var(--head); }
+.colpanel li button[aria-selected="true"] { background: var(--accent-soft); font-weight: 600; }
+.colpanel .colclear { width: 100%; margin-top: 8px; }
+th.actions-col { text-align: center; }
+@media screen and (min-width: 1101px) {
+  th.actions-col, td.row-actions { position: sticky; right: 0; }
+  th.actions-col { background: var(--head); box-shadow: -1px 0 0 var(--line); }
+  td.row-actions { background: var(--card); box-shadow: -1px 0 0 var(--line); }
+  tr.warn td.row-actions { background: var(--warn-soft); }
+}
+@media screen and (max-width: 1100px) {
+  th.actions-col { display: none; }
+  button.colmenu { min-height: 32px; min-width: 32px; }
+}
+
+/* A summary card that opens something */
+button.card.link { font: inherit; cursor: pointer; text-align: center; color: inherit; }
+button.card.link:hover { border-color: var(--btn); box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+button.card.link small { text-decoration: underline; }

@@ -24,8 +24,8 @@ def open_add(app, page_name, button):
 SCREENS = [
     ("departures", "+ Add departure", {"Guest name": "Dep Guest"}, "Dep Guest", "Remarks", "changed"),
     ("expenses", "+ Add expense", {"Date": "2026-12-01", "Amount ₹": "75", "Paid to": "Anand"}, "Anand",
-     "Particulars", "changed"),
-    ("money", "+ Add advance or PO", {"Date": "2026-12-01", "Amount ₹": "500", "Note": "Cash"}, "Cash",
+     "Remarks", "changed"),
+    ("money/pos", "+ Add PO without lines", {"Date": "2026-12-01", "Amount ₹": "500", "Note": "Cash"}, "Cash",
      "PO no.", "changed"),
     ("vehicles", "+ Add vehicle", {"Vehicle no.": "mh 21 xy 1234", "Model": "Bolero"}, "MH21XY1234",
      "Remarks", "changed"),
@@ -79,10 +79,10 @@ def test_filters_sorting_and_totals(app):
     expect(rows.first).to_contain_text("100")
     app.page.locator("th button", has_text="Amount").click()
     expect(rows.first).to_contain_text("300")
-    app.page.get_by_label("Header").select_option("Diesel")
+    app.filter_by("Header", "Diesel")
     expect(rows).to_have_count(2)
     expect(total.filter(has_text="300")).to_have_count(1)
-    app.page.locator(".filters input[type=date]").first.fill("2026-12-02")
+    app.date_range("Date", start="2026-12-02")
     expect(rows).to_have_count(1)
 
 
@@ -96,7 +96,7 @@ def test_list_downloads_follow_the_filter(app, tmp_path):
     app.add("vehicles", vehicle_no="MH1", wheels="4W")
     app.add("vehicles", vehicle_no="MH2", wheels="2W")
     app.go("vehicles")
-    app.page.get_by_label("Type").select_option("2W")
+    app.filter_by("Type", "2W")
     expect(app.page.locator("tbody tr:not(.advances tr)")).to_have_count(1)
     path = tmp_path / "v.xlsx"
     download(app, "⬇ Export to Excel").save_as(path)
@@ -124,6 +124,7 @@ def test_make_po_then_delete_it(app):
     expect(app.row("Anand")).to_contain_text("PO-001")
     app.go("money")
     expect(app.page.locator(".card").first).to_contain_text("₹750")
+    app.go("money/pos")
     app.row("PO-001").get_by_role("button", name="Delete").click()
     expect(app.row("PO-001")).to_have_count(0)
     app.go("expenses")
@@ -222,8 +223,8 @@ def test_summary_cards_and_copy(app):
 def test_menu_reaches_every_screen(app):
     app.go("summary")
     for link, heading in [("Guest Travel", "Guest Arrivals"),
-                          ("Expenses", "Expenses"), ("Money", "Money"), ("Vehicle Master", "Vehicle Master"),
-                          ("Drivers", "Drivers"), ("Action Plan", "Action Plan"), ("Reports", "Reports"),
+                          ("Money & Expenses", "Money & Expenses"), ("Vehicle Master", "Vehicle Master"),
+                          ("Drivers Master", "Drivers Master"), ("Action Plan", "Action Plan"), ("Reports", "Reports"),
                           ("Dashboard", "Dashboard")]:
         app.page.locator("nav").get_by_role("link", name=link, exact=True).click()
         expect(app.page.locator("h1").first).to_have_text(heading)
@@ -306,7 +307,7 @@ def test_po_breakdown_and_bill_photo(app, tmp_path):
     app.page.get_by_role("button", name="Close").click()
     expect(app.row("Pump").get_by_role("button", name="Bills (1)")).to_be_visible()
 
-    app.go("money")
+    app.go("money/pos")
     app.row("P7").get_by_role("button", name="View").click()
     expect(app.page.locator("h1.screen-only")).to_have_text("PO P7")
     expect(app.page.locator(".by-category tfoot")).to_contain_text("₹540")
@@ -332,14 +333,14 @@ def test_expense_filters_and_grouped_print(app):
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [first["id"]], "po_no": "P7"})
     app.go("expenses")
     rows = app.page.locator("tbody tr:not(.advances tr)")
-    app.page.get_by_label("Amount ₹", exact=True).select_option("700")
+    app.filter_by("Amount ₹", "700")
     expect(rows).to_have_count(1)
-    app.page.get_by_role("button", name="Clear filters").click()
-    app.page.get_by_label("PO", exact=True).select_option("None")
+    app.page.get_by_role("button", name="Clear all filters").click()
+    app.filter_by("PO", "Not billed")
     expect(rows).to_have_count(2)
-    app.page.get_by_label("Paid to", exact=True).select_option("Gate")
+    app.filter_by("Paid to", "Gate")
     expect(rows).to_have_count(1)
-    app.page.get_by_role("button", name="Clear filters").click()
+    app.page.get_by_role("button", name="Clear all filters").click()
     expect(rows).to_have_count(3)
 
     app.page.emulate_media(media="print")
@@ -572,7 +573,7 @@ def test_register_type_filter_and_late_return_reminder(app):
     expect(app.row("Sumedha")).to_contain_text("2W")
     expect(reminder).to_have_count(0)
 
-    app.page.get_by_label("Type").select_option("2W")
+    app.filter_by("Type", "2W")
     expect(app.page.locator("tbody tr")).to_have_count(1)
     app.page.get_by_role("button", name="+ Add register entry").click()
     app.field("Type").select_option("2W")

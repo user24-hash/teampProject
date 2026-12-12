@@ -216,11 +216,11 @@ def make_payment(kind: Literal["salary", "rent"], item_id: int, body: Pay, sessi
         period = (f"{account['from_date']:%d-%m-%Y} to {body.up_to:%d-%m-%Y} ({account['days']:g} days)"
                   if account["from_date"] else "amount carried over")
         if kind == "salary":
-            line = {"category": "Driver Salary", "paid_to": item.name, "particulars": f"Salary {period}"}
+            line = {"category": "Driver Salary", "paid_to": item.name, "remarks": f"Salary {period}"}
         else:
             vehicle = session.get(Vehicle, item.vehicle_id)
             line = {"category": "Vehicle Rent", "paid_to": item.rented_from, "vehicle_no": vehicle.vehicle_no,
-                    "wheels": vehicle.wheels, "particulars": f"Rent {period}"}
+                    "wheels": vehicle.wheels, "remarks": f"Rent {period}"}
         expense = Expense(date=dt.date.today(), amount=body.amount, advance_id=advance_id,
                           from_store=body.from_store, **line)
         session.add(expense)

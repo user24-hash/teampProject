@@ -8,8 +8,10 @@ const number = (n: number, digits = 2) => n.toLocaleString('en-IN', { maximumFra
  * Expense lines grouped by header, each group with its total, then a grand total and the total of each header.
  * headers: the Expense Header Master, for the units. hasBill: given on a PO, adds the Bill column.
  */
-export default function GroupedExpenses({ lines, headers, hasBill, actions }:
-  { lines: Row[]; headers: Row[]; hasBill?: (line: Row) => boolean; actions?: (line: Row) => ReactNode }) {
+export default function GroupedExpenses({ lines, headers, hasBill, actions, menu }:
+  { lines: Row[]; headers: Row[]; hasBill?: (line: Row) => boolean; actions?: (line: Row) => ReactNode
+    /** the sort and filter menu of a column, drawn in its heading: given the field name and label */
+    menu?: (field: string, label: string) => ReactNode }) {
   const sorted = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   // Per header: a rate per L or kg for fuel (from the lines that have a quantity), else the average per entry.
   const groups = [...new Set(lines.map((x) => x.category as string))].sort().map((header) => {
@@ -25,18 +27,23 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions }:
       note: missing ? `${missing} without quantity` : '',
     }
   })
-  const before = 6 // columns left of Amount
+  const before = 5 // columns left of Amount
   const after = (hasBill ? 1 : 0) + (actions ? 1 : 0) // columns right of Amount
 
   return (
     <>
-      <h2>Expenses</h2>
+      <h2>Expenses {menu && <span className="headcell">{menu('category', 'Header')}</span>}</h2>
       <div className="table-wrap">
         <table className="grouped">
           <thead>
             <tr>
-              <th>Date</th><th>Bill date</th><th>Vehicle</th><th>Paid to</th><th>Particulars</th><th className="num">Qty</th>
-              <th className="num">Amount ₹</th>{hasBill && <th>Bill</th>}{actions && <th className="screen-only"></th>}
+              <th><span className="headcell">Date{menu?.('date', 'Date')}</span></th>
+              <th><span className="headcell">Bill date{menu?.('bill_date', 'Bill date')}</span></th>
+              <th><span className="headcell">Vehicle{menu?.('vehicle_no', 'Vehicle')}</span></th>
+              <th><span className="headcell">Paid to{menu?.('paid_to', 'Paid to')}</span></th>
+              <th className="num"><span className="headcell">Qty{menu?.('qty', 'Qty')}</span></th>
+              <th className="num"><span className="headcell">Amount ₹{menu?.('amount', 'Amount')}</span></th>
+              {hasBill && <th>Bill</th>}{actions && <th className="screen-only">Action</th>}
             </tr>
           </thead>
           {groups.map((g) => (
@@ -49,7 +56,6 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions }:
                     <td data-label="Bill date" className="date">{showDate(x.bill_date)}</td>
                     <td data-label="Vehicle">{x.vehicle_no}</td>
                     <td data-label="Paid to">{x.paid_to}</td>
-                    <td data-label="Particulars">{x.particulars}</td>
                     <td data-label="Qty" className="num">{x.qty?.toLocaleString('en-IN')}</td>
                     <td data-label="Amount" className="num">{x.amount.toLocaleString('en-IN')}</td>
                     {hasBill && <td data-label="Bill">{hasBill(x) ? 'Yes' : 'No'}</td>}

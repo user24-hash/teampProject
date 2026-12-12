@@ -50,9 +50,9 @@ def test_dates_start_as_today_but_bill_date_stays_empty(app):
     app.go("expenses")
     app.page.get_by_role("button", name="+ Add expense").click()
     expect(app.field("Date")).to_have_value(today.strftime("%d-%m-%Y"))
-    expect(app.field("Bill date (paid on)")).to_have_value("")
+    expect(app.field("Bill date")).to_have_value("")
     app.field("Amount ₹").fill("90")
-    app.field("Bill date (paid on)").fill("01-12-2026")
+    app.field("Bill date").fill("01-12-2026")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog")).to_have_count(0)
     saved = app.get("expenses")[0]
@@ -89,7 +89,7 @@ def test_po_lines_can_be_edited_removed_and_deleted(app):
     expect(sheet).to_contain_text("Total: ₹250")
 
     sheet.locator("tr", has_text="Anand").get_by_role("button", name="Remove").click()  # the last line
-    expect(app.page.locator("h1").first).to_have_text("Money")  # the PO is gone, so back to Money
+    expect(app.page.locator("h1").first).to_have_text("Money & Expenses")  # the PO is gone, so back to Money
     assert app.get("money-entries") == []
 
 
@@ -162,3 +162,85 @@ def test_each_click_on_a_month_box_gives_the_next_mark(app):
             break
         app.page.wait_for_timeout(50)
     assert [m["status"] for m in app.get("attendance")] == ["Present"]
+
+
+def test_column_headings_sort_find_filter_and_name_the_action_column(app):
+    for amount, header, paid in ((100, "Diesel", "Anand"), (300, "Parking", "Gate"), (200, "Diesel", "Raju")):
+        app.add("expenses", date="2026-12-01", category=header, amount=amount, paid_to=paid)
+    app.go("expenses")
+    rows = app.page.locator("tbody tr:not(.advances tr)")
+    expect(app.page.locator("thead th", has_text="Action")).to_have_count(1)
+    expect(app.page.locator(".filters select")).to_have_count(0)  # the old filter bar is gone
+    app.column_menu("Amount ₹").get_by_role("button", name="Largest first").click()
+    expect(rows.first).to_contain_text("300")
+    app.column_menu("Amount ₹").get_by_role("button", name="Smallest first").click()
+    expect(rows.first).to_contain_text("100")
+    app.filter_by("Header", "Diesel")
+    expect(rows).to_have_count(2)
+    expect(app.page.get_by_role("button", name=re.compile(r"^Header: sort and filter \(filter on\)"))).to_be_visible()
+    app.filter_by("Paid to", "Raju")  # filters combine
+    expect(rows).to_have_count(1)
+    app.column_menu("Paid to").get_by_role("button", name="Clear this filter").click()
+    expect(rows).to_have_count(2)
+    app.page.get_by_role("button", name="Clear all filters").click()
+    expect(rows).to_have_count(3)
+    app.date_range("Date", start="2026-12-02")
+    expect(app.page.get_by_text("Nothing here yet")).to_be_visible()
+
+
+def test_a_long_value_list_has_a_find_box(app):
+    for i in range(10):
+        app.add("expenses", date="2026-12-01", category="Diesel", amount=10 + i, paid_to=f"Person {i}")
+    app.go("expenses")
+    panel = app.column_menu("Paid to")
+    panel.get_by_label("Find in Paid to").fill("person 7")
+    expect(panel.get_by_role("option")).to_have_count(2)  # "All" and the one match
+    panel.get_by_role("option", name="Person 7").click()
+    expect(app.page.locator("tbody tr:not(.advances tr)")).to_have_count(1)
+
+
+def test_po_view_headings_filter_the_lines(app):
+    ids = [app.add("expenses", date="2026-12-01", category="Diesel", amount=a, paid_to=p)["id"] for a, p in ((100, "Raju"), (200, "Anand"))]
+    po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids}).json()
+    app.go(f"po/{po['id']}")
+    sheet = app.page.locator(".po-view")
+    app.page.get_by_role("button", name=re.compile("^Paid to: sort and filter")).click()
+    app.page.get_by_role("dialog").get_by_role("option", name="Anand", exact=True).click()
+    expect(sheet.locator("tbody tr", has_text="Raju")).to_have_count(0)
+    expect(sheet).to_contain_text("Filtered total: ₹200")
+
+
+def test_money_is_one_screen_with_expenses_advances_and_pos_tabs(app):
+    app.add("money-entries", date="2026-12-01", kind="Advance", amount=1000)
+    first = app.add("expenses", date="2026-12-01", category="Diesel", amount=250, paid_to="Anand")
+    app.add("expenses", date="2026-12-02", category="Diesel", amount=100, paid_to="Raju")
+    app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [first["id"]], "po_no": "P7"})
+    app.go("money")
+    expect(app.page.locator("h1")).to_have_text("Money & Expenses")
+    expect(app.page.locator("nav").get_by_role("link", name="Expenses", exact=True)).to_have_count(0)  # one menu item now
+    cards = app.page.locator(".cards")
+    expect(cards).to_contain_text("Balance in hand")
+    tabs = app.page.get_by_role("group", name="Choose screen")
+    expect(tabs.get_by_role("button", name="Expenses")).to_have_attribute("aria-pressed", "true")  # opens on Expenses
+    expect(app.row("Anand")).to_have_count(1)
+
+    tabs.get_by_role("button", name="Advances").click()
+    expect(app.page.locator(".advances")).to_contain_text("Advances from Store")
+    assert app.page.url.endswith("#/money/advances")
+    tabs.get_by_role("button", name="POs").click()
+    expect(app.row("P7")).to_have_count(1)
+    expect(app.page.get_by_role("button", name="+ Add PO without lines")).to_be_visible()
+    app.row("P7").get_by_role("button", name="View").click()
+    app.page.get_by_role("link", name="← Back to POs").click()
+    expect(app.row("P7")).to_have_count(1)  # back on the POs tab
+
+    app.page.get_by_role("button", name=re.compile("^Not billed yet")).click()  # a card opens the matching list
+    expect(app.row("Raju")).to_have_count(1)
+    expect(app.row("Anand")).to_have_count(0)
+    expect(app.page.get_by_role("button", name="Clear all filters")).to_be_visible()
+
+
+def test_old_expense_address_still_opens_money(app):
+    app.go("expenses")
+    expect(app.page.locator("h1")).to_have_text("Money & Expenses")
+    expect(app.page.get_by_role("button", name="+ Add expense")).to_be_visible()

@@ -68,7 +68,7 @@ SHEETS = {
         col("Date", "date", "date", True, "05-12-2026"), col("Header", "category", "category", True),
         col("Type", "wheels", ["2W", "4W"]), col("Vehicle no.", "vehicle_no", example="MH21BQ5859"),
         col("Quantity", "qty", "number", example="26.5"), col("Amount", "amount", "number", True, "3000"),
-        col("Paid to", "paid_to"), col("Contact no.", "phone"), col("Particulars", "particulars"),
+        col("Paid to", "paid_to"), col("Contact no.", "phone"),
         col("Remarks", "remarks"), col("PO no.", "po_id", example="A PO no. from Advances and POs"),
         col("Collect from Store", "from_store", "yesno", example="No"),
         col("Bill date", "bill_date", "date", example="03-12-2026")]),

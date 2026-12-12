@@ -56,3 +56,11 @@ def test_remove_from_po_needs_a_billed_line(client):
     a = spend(client, 100)
     assert client.post("/api/money/remove-from-po", json={"expense_id": a["id"]}).status_code == 409
     assert client.post("/api/money/remove-from-po", json={"expense_id": 99999}).status_code == 404
+
+
+def test_a_header_can_count_in_nos(client):
+    r = client.post("/api/expense-categories", json={"name": "Tyres", "unit": "Nos", "active": True})
+    assert r.status_code == 201 and r.json()["unit"] == "Nos"
+    assert client.post("/api/expense-categories", json={"name": "Bad", "unit": "pcs", "active": True}).status_code == 422
+    line = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Tyres", "amount": 4000, "qty": 4})
+    assert line.status_code == 201 and line.json()["qty"] == 4

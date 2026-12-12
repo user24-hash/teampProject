@@ -40,12 +40,12 @@ Every payment comes out of an advance. The app counts each new expense, salary o
 - **Expenses** screen: **Bill date** is the day the bill was paid (optional; it is never filled in for you) and is shown on the PO. **Vehicle no.** is chosen from the Vehicle Master: type to search, and only the chosen **Type** (2W or 4W) is listed. A vehicle that is not listed is added with **+ Register ... in the Vehicle Master** in the list. **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
 - **Expenses** screen: there is a filter for every column, and **Print expenses** prints the lines the filters show.
 - Both printouts are headed **Logistic PO Request**, carry no PO number, and list the expenses grouped by header, with a total for each header and a grand total. A filtered PO also prints its full total.
-- **Money** screen: **View** on a PO (it has the same filters) shows its expenses and for each header the count, quantity, amount, and the rate per L or kg (or the average). **Print PO** prints that; **Print PO with bills** adds each bill photo on its own page. Choose "Save as PDF" in the print window to get a file.
+- **Money & Expenses** screen (tabs **Expenses**, **Advances**, **POs**, with the money figures on top; **Create PO request** is on the Expenses tab): **View** on a PO (it has the same filters) shows its expenses and for each header the count, quantity, amount, and the rate per L or kg (or the average). **Print PO** prints that; **Print PO with bills** adds each bill photo on its own page. Choose "Save as PDF" in the print window to get a file.
 - Photos are inside `sth.db`, so backups include them and grow with them. The Excel downloads do not include them. Deleting an expense deletes its photos for good.
 
 ## Salary, hired vehicles and expense headers
 
-- **Attendance** screen has two tabs: **Month record** (every driver against every day; click a box and type **P** present, **H** half day, **L** leave, **A** absent, **Delete** to clear; arrow keys move between boxes; **Mark the rest Present** fills one chosen day) and **Salary** (what is left to pay each driver and the payment record). Salary is tracked **only for drivers of Kind "New"**; Regular drivers are paid by the company. First set **Salary**, **Per** and **Count salary from** on the Drivers screen. One day is the daily salary, or monthly ÷ 30. Present = 1, Half day = ½; Leave, Absent and unmarked days are not paid.
+- **Attendance** screen has two tabs: **Month record** (every driver against every day; click a box and type **P** present, **H** half day, **L** leave, **A** absent, **Delete** to clear; arrow keys move between boxes; **Mark the rest Present** fills one chosen day) and **Salary** (what is left to pay each driver and the payment record). Salary is tracked **only for drivers of Kind "New"**; Regular drivers are paid by the company. First set **Salary**, **Per** and **Count salary from** on the Drivers Master screen. One day is the daily salary, or monthly ÷ 30. Present = 1, Half day = ½; Leave, Absent and unmarked days are not paid.
 - **Vehicle Master** screen: **Hire and rent** to add a hired vehicle and its rent per day and to pay; **Month record** to mark **P** on each day it was present. Only P days are charged. One vehicle cannot have two hires on the same day.
 - **Pay** adds the expense for you. Paying less carries the rest over; paying more is taken off next time. Marks of paid days are closed. To undo a payment, delete its expense (latest first).
 - **Expense Header Master** screen: add, rename or switch off headers. Quantity is asked only where a unit (L or kg) is set.
@@ -87,7 +87,7 @@ cd backend
 
 `--reset` **deletes everything entered in the app** and imports the old workbook again, after saving a copy in `backend/data/backups/`. It does not read the blank format.
 
-POs or advances added only in the old dashboard are not in the workbook: enter them on the Money screen.
+POs or advances added only in the old dashboard are not in the workbook: enter them on the Money & Expenses screen.
 
 ## Money rule
 

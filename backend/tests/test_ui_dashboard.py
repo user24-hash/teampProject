@@ -58,7 +58,7 @@ def test_dashboard_shows_spending_work_and_vehicles_for_a_day(app):
     vehicles.locator("input[type=date]").fill("2026-12-21")
     expect(vehicles.locator("tbody tr").first).to_contain_text("Short by 2")
     app.page.locator(".work").get_by_role("link", name="Create PO request").click()
-    expect(app.page.locator("h1")).to_have_text("Expenses")
+    expect(app.page.locator("h1")).to_have_text("Money & Expenses")
 
 
 def test_one_failed_request_keeps_the_dashboard(app):
