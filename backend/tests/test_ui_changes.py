@@ -15,7 +15,7 @@ def test_expense_vehicle_list_follows_type_searches_and_registers(app):
     expect(app.page.locator(".picker [role=option]")).to_have_count(2)  # "none" and the two-wheeler
     expect(app.page.locator(".picker [role=option]").nth(1)).to_contain_text("MH02BB2222")
     app.field("Vehicle no.").fill("innova")  # a 4W: not offered while Type is 2W
-    expect(app.page.locator(".picker")).to_contain_text("No registered vehicle matches")
+    expect(app.page.locator(".picker")).to_contain_text("is not in the Vehicle Master. It is saved as typed.")
 
     app.field("Vehicle no.").fill("MH09ZZ9999")
     app.page.get_by_role("button", name=re.compile("Register “MH09ZZ9999”")).click()
@@ -440,3 +440,61 @@ def test_times_are_typed_with_am_pm_the_same_on_every_computer(app):
     expect(app.page.locator("dialog")).to_have_count(0)
     saved = [d for d in app.get("demo-sessions") if d["location"] == "Hall"][0]
     assert saved["start_time"].startswith("18:45") and saved["pickup_time"].startswith("17:45")
+
+
+def test_expense_vehicle_can_be_any_number_not_only_a_registered_one(app):
+    app.add("vehicles", wheels="2W", vehicle_no="MH12AB1234", model="Activa")
+    app.go("expenses")
+    app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Vehicle no.").fill("mh21-3150")  # nowhere in the Vehicle Master: saved as typed, capitals
+    expect(app.page.locator(".picker")).to_contain_text("is not in the Vehicle Master")
+    app.field("Amount ₹").fill("200")
+    app.field("Amount ₹").press("Enter")  # Enter saves; it does not open the Register form
+    expect(app.page.locator("dialog")).to_have_count(0)
+    app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Vehicle no.").fill("MH 12 AB 1234")  # other spacing of a registered one: it is that vehicle
+    app.field("Amount ₹").fill("50")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    numbers = sorted(x["vehicle_no"] for x in app.get("expenses"))
+    assert numbers == ["MH12AB1234", "MH21-3150"]
+    # the Register button is still there, but optional
+    app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Vehicle no.").fill("MH09ZZ9999")
+    expect(app.page.get_by_role("button", name=re.compile(r"Register .*\(optional\)"))).to_be_visible()
+
+
+def test_po_view_adds_missing_lines_and_new_expenses(app):
+    ids = [app.add("expenses", date=d, category="Diesel", amount=a, paid_to=p)["id"] for d, a, p in (
+        ("2026-12-01", 100, "Raju"), ("2026-12-02", 200, "Anand"), ("2026-12-03", 300, "Kiran"))]
+    po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [ids[0]]}).json()
+    app.go(f"po/{po['id']}")
+    sheet = app.page.locator(".po-view")
+    expect(sheet).to_contain_text("Total: ₹100")
+
+    sheet.get_by_role("button", name="+ Add missing expense line").click()
+    rows = app.page.locator("dialog tbody tr")
+    expect(rows).to_have_count(2)
+    expect(rows.nth(0)).to_contain_text("Kiran")  # newest first
+    expect(rows.nth(1)).to_contain_text("Anand")
+    app.page.get_by_label("Search expenses").fill("anand")
+    expect(rows).to_have_count(1)
+    app.page.get_by_label("Add Diesel Anand 200").check()
+    expect(app.page.locator("dialog")).to_contain_text("PO becomes ₹300")
+    app.page.get_by_role("button", name="Add to PO").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    expect(sheet).to_contain_text("Total: ₹300")
+    expect(sheet.locator("tr", has_text="Anand")).to_be_visible()
+
+    sheet.get_by_role("button", name="+ New expense").click()
+    app.field("Amount ₹").fill("45")
+    app.field("Paid to").fill("Gate")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    expect(sheet).to_contain_text("Total: ₹345")
+    new = [x for x in app.get("expenses") if x["paid_to"] == "Gate"][0]
+    assert new["po_id"] == po["id"]
+    # the one left over is still offered
+    sheet.get_by_role("button", name="+ Add missing expense line").click()
+    expect(app.page.locator("dialog tbody tr")).to_have_count(1)
+    expect(app.page.locator("dialog tbody tr")).to_contain_text("Kiran")

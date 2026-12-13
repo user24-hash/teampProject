@@ -143,6 +143,41 @@ def remove_from_po(body: RemoveFromPO, session: Session = Depends(get_session)):
         return {"po_removed": money_left, "po_no": po.po_no if po else ""}
 
 
+class AddToPO(BaseModel):
+    po_id: int
+    expense_ids: list[int] = Field(min_length=1)
+
+
+@router.post("/add-to-po")
+def add_to_po(body: AddToPO, session: Session = Depends(get_session)):
+    """Puts unbilled expenses into a PO that exists; its total becomes the sum of its lines."""
+    with lock:
+        po = session.get(MoneyEntry, body.po_id)
+        if po is None or po.kind != "PO":
+            raise HTTPException(404, "This PO no longer exists. Reload the page.")
+        ids = set(body.expense_ids)
+        lines = session.exec(select(Expense).where(Expense.id.in_(ids))).all()
+        if len(lines) != len(ids):
+            raise HTTPException(404, "Some of these expenses no longer exist. Reload the page.")
+        # Only unbilled lines are claimed, so two people cannot bill the same line.
+        claimed = session.exec(
+            update(Expense).where(Expense.id.in_(ids), Expense.po_id.is_(None)).values(po_id=po.id)
+        )
+        if claimed.rowcount != len(ids):
+            session.rollback()
+            raise HTTPException(409, "Some of these expenses are already in a PO. Reload the page.")
+        # The update above does not go through the history hook, so note each line here.
+        for line in lines:
+            history.record(session.connection(), session.info.get("who", ""), "Edited", "Expense", line.id,
+                           f"{line.date:%d-%m-%Y} {line.category} ₹{history._num(line.amount)} {line.paid_to}".strip(),
+                           f"PO: (empty) → {po.po_no}")
+        session.expire_all()
+        follow_lines(session, po.id)
+        session.commit()
+        session.refresh(po)
+        return po
+
+
 @router.get("/balance")
 def get_balance(session: Session = Depends(get_session)):
     return balance(session)

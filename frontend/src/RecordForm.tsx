@@ -115,7 +115,9 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
     // Start from the saved row, so a value that is not on this form is not erased.
     const body: Row = { ...row, ...screen.fixed }
     for (const f of screen.fields) {
-      const v = values[f.name]
+      let v = values[f.name]
+      // a number typed with other spacing is the registered one: "MH 12 AB 1234" -> MH12AB1234
+      if (f.type === 'vehicleno' && v) v = allVehicles.find((x) => plain(x.vehicle_no) === plain(v))?.vehicle_no ?? v
       if (f.type === 'bool') body[f.name] = Boolean(v)
       else if (v === '' || v === null) {
         // Empty optional values are sent as null; empty text stays text.
@@ -156,6 +158,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
           // an old number typed as "MH 12 AB 1234" is the registered MH12AB1234
           value={byNo ? (allVehicles.find((v) => plain(v.vehicle_no) === plain(value))?.vehicle_no ?? value ?? '') : (value ?? '')}
           kept={byNo && value && !allVehicles.some((v) => plain(v.vehicle_no) === plain(value)) ? String(value) : undefined}
+          free={byNo}
           onChange={(key) => set(f.name, key)} onRegister={(typed) => setRegistering({ field: f, typed })} />
       )
     }

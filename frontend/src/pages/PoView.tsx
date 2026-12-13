@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { sum } from '../advances'
 import { api, Row, rupees, showDate } from '../api'
+import AddToPo from '../AddToPo'
 import ColumnMenu from '../ColumnMenu'
 import GroupedExpenses from '../GroupedExpenses'
 import RecordForm from '../RecordForm'
@@ -14,6 +15,7 @@ export default function PoView() {
   const id = Number(window.location.hash.split('/')[2])
   const [data, setData] = useState<{ entries: Row[]; expenses: Row[]; bills: Row[]; headers: Row[]; vehicles: Row[]; drivers: Row[] } | null>(null)
   const [editing, setEditing] = useState<Row | null>(null)
+  const [adding, setAdding] = useState<'lines' | 'new' | null>(null)
   const [error, setError] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -95,6 +97,18 @@ The history keeps a copy${photos ? ' of the entry, not of the photos' : ''}.`)) 
       load()
     }
   }
+  /** A new expense is saved first, then put into this PO; if that second step fails it stays unbilled. */
+  async function addNew(saved: Row) {
+    setAdding(null)
+    try {
+      await api('money/add-to-po', 'POST', { po_id: id, expense_ids: [saved.id] })
+    } catch (err) {
+      window.alert(`The expense was saved but is not in ${name}: ${(err as Error).message}
+It is in Expenses as "Not billed"; use “+ Add missing expense line” to add it.`)
+    }
+    load()
+  }
+
   async function print(withBills: boolean) {
     sheet.current!.classList.toggle('no-bills', !withBills)
     if (withBills) {
@@ -114,6 +128,12 @@ The history keeps a copy${photos ? ' of the entry, not of the photos' : ''}.`)) 
         {back}
         <button className="primary" onClick={() => print(false)}>Print PO</button>
         <button className="primary" disabled={!photos.length} onClick={() => print(true)}>Print PO with bills ({photos.length})</button>
+        {all.length > 0 && (
+          <>
+            <button className="screen-only" onClick={() => setAdding('lines')}>+ Add missing expense line</button>
+            <button className="screen-only" onClick={() => setAdding('new')}>+ New expense</button>
+          </>
+        )}
       </div>
       <h1 className="screen-only">{name}</h1>
       <h1 className="print-title">{PRINT_NAME}</h1>
@@ -140,6 +160,14 @@ The history keeps a copy${photos ? ' of the entry, not of the photos' : ''}.`)) 
             )} />
             : <p className="muted">No line matches the filters.</p>}
         </>
+      )}
+      {adding === 'lines' && (
+        <AddToPo po={po} expenses={expenses} onClose={() => setAdding(null)} onDone={() => { setAdding(null); load() }} />
+      )}
+      {adding === 'new' && (
+        <RecordForm screen={SCREENS.expenses} row={null} rows={expenses} vehicles={vehicles} drivers={drivers} categories={headers}
+          note={`The new expense will be added to ${name}, and its total goes up with it.`}
+          onClose={() => setAdding(null)} onSaved={addNew} />
       )}
       {editing && (
         <RecordForm screen={SCREENS.expenses} row={editing} rows={all} vehicles={vehicles} drivers={drivers} categories={headers}

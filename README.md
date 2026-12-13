@@ -41,7 +41,7 @@ Every payment comes out of an advance. The app counts each new expense, salary o
 
 ## PO printing and bill photos
 
-- **Expenses** screen: **Bill date** is the day the bill was paid (optional; it is never filled in for you) and is shown on the PO. **Vehicle no.** is chosen from the Vehicle Master: type to search, and only the chosen **Type** (2W or 4W) is listed. A vehicle that is not listed is added with **+ Register ... in the Vehicle Master** in the list. **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
+- **Expenses** screen: **Bill date** is the day the bill was paid (optional; it is never filled in for you) and is shown on the PO. **Vehicle no.** can be any number: type it, or type to search the Vehicle Master and pick one (only the chosen **Type**, 2W or 4W, is listed). A number that is not in the Vehicle Master is saved as typed; **+ Register ... (optional)** in the list adds it to the Master if you want. A number typed with other spacing (`MH 12 AB 1234`) becomes the registered one. **Bills** on a line adds a photo of the shop bill (JPG or PNG, up to 5 a line; PDF files are not accepted).
 - **Expenses** screen: there is a filter for every column, and **Print expenses** prints the lines the filters show.
 - Both printouts are headed **Logistic PO Request**, carry no PO number, and list the expenses grouped by header, with a total for each header and a grand total. A filtered PO also prints its full total.
 - **Money & Expenses** screen (tabs **Expenses**, **Advances**, **POs**, with the money figures on top; **Create PO request** is on the Expenses tab): **View** on a PO (it has the same filters) shows its expenses and for each header the count, quantity, amount, and the rate per L or kg (or the average). **Print PO** prints that; **Print PO with bills** adds each bill photo on its own page. Choose "Save as PDF" in the print window to get a file.
@@ -119,7 +119,7 @@ The **Expenses** screen has two buttons at the top: **Expenses** and **Advances*
 
 A vehicle or driver cannot be booked twice at the same date and time; a booking with no time takes the whole day. Two arrivals, or two departures, at the same time may share one car and driver. Cancelled and done bookings block nothing. A vehicle given out in the **Vehicle Register** cannot be booked from that date until its return time is filled. The register also refuses to give out a vehicle that someone else has, or that is booked that day.
 
-**Create PO request** opens a list of every expense not yet in a PO, with **Select all**. The PO number is given automatically (PO-001, PO-002, …). In a PO's view each line has **Edit**, **Remove** (takes it out of the PO; the expense stays as Not billed) and **Delete** (deletes the expense). A PO with no lines left is removed.
+**Create PO request** opens a list of every expense not yet in a PO, with **Select all**. The PO number is given automatically (PO-001, PO-002, …). In a PO's view each line has **Edit**, **Remove** (takes it out of the PO; the expense stays as Not billed) and **Delete** (deletes the expense). A PO with no lines left is removed. On a PO that has lines, **+ Add missing expense line** lists the expenses that are in no PO (newest first, with search) to tick and add, and **+ New expense** enters a new expense straight into the PO; the PO total follows. Adding lines raises the PO, so the balance in hand drops by the same amount.
 
 ## History
 
