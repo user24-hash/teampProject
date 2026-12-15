@@ -48,6 +48,7 @@ export function heading(demo: Row, cancelled = false, today = todayIso()): strin
 function block(demo: Row, vehicles: Row[], driver?: Row): string {
   const vehicle = vehicles.find((v) => v.id === demo.vehicle_id)
   return [
+    demo.location && `Event / Location : ${demo.location}`,
     demo.sampark_sutra && `Sampark Sutra : ${demo.sampark_sutra}`,
     demo.lead_by && `Lead by : ${demo.lead_by}`,
     demo.team_person && `Team lead person : ${demo.team_person}`,

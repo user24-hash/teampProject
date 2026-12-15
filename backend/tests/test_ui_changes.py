@@ -311,13 +311,14 @@ def test_message_lines_come_only_from_the_demo_boxes(app):
     nl = chr(10)
     full = message("Full")
     assert full.split(nl + nl, 1)[1] == nl.join([
-        "Sampark Sutra : Sampark Person", "Lead by : Kalkiji", "Team lead person : Ajay Aghoa", "Mo. no : 7823024236",
+        "Event / Location : Full", "Sampark Sutra : Sampark Person", "Lead by : Kalkiji", "Team lead person : Ajay Aghoa", "Mo. no : 7823024236",
         "Pickup - C2", "Time - 06:00 AM", "MH 21 BV 5248 Bolero", "Driver - Laxman Kolhe", "Mo.no. 7020172865"])
     assert "9000000009" not in full
     app.page.get_by_role("button", name="Close").click()
     bare = message("Bare")
     for label in ("Sampark Sutra", "Lead by", "Team lead person", "Mo. no :", "Pickup"):
         assert label not in bare
+    assert "Event / Location : Bare" in bare and "Full" not in bare  # its own place only
     assert "Time - 09:00 AM" in bare and "Driver - Laxman Kolhe" in bare
     expect(app.page.get_by_role("button", name="WhatsApp team lead person")).to_be_disabled()  # no Team lead mobile on this demo
 

@@ -396,7 +396,7 @@ def test_demo_sessions_pickup_warnings_and_message(app):
 
     row("Lilasan Garden").get_by_role("button", name="Message").click()
     expect(app.page.locator("dialog textarea").first).to_have_value(
-        "DEMO\nDate - 10/12/2026\n\nSampark Sutra : Rajesh Ji\nLead by : Kalkki Ji\nTeam lead person : Nikhil Satalkar\nMo. no : 9730545447\nPickup - N5\nTime - 06:00 AM\n"
+        "DEMO\nDate - 10/12/2026\n\nEvent / Location : Lilasan Garden\nSampark Sutra : Rajesh Ji\nLead by : Kalkki Ji\nTeam lead person : Nikhil Satalkar\nMo. no : 9730545447\nPickup - N5\nTime - 06:00 AM\n"
         "MH 21 BF 5859 Innova\nDriver - Navin\nMo.no. 7620599416")
     app.page.get_by_role("button", name="Close").click()
 
@@ -415,7 +415,7 @@ def test_demo_sessions_pickup_warnings_and_message(app):
 
     row("Called off").get_by_role("button", name="Message").click()
     text = app.page.locator("dialog textarea").first.input_value()
-    assert text.startswith("DEMO CANCELLED\nDate - 10/12/2026") and "Lilasan" not in text and "1)" not in text
+    assert text.startswith("DEMO CANCELLED\nDate - 10/12/2026") and "Lilasan" not in text and "Event / Location : Called off" in text and "1)" not in text
     app.page.get_by_role("button", name="Close").click()
     row("Far apart").get_by_role("button", name="Message").click()
     text = app.page.locator("dialog textarea").first.input_value()
