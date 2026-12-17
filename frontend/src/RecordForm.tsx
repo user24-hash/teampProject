@@ -42,9 +42,11 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const allVehicles = [...vehicles, ...added]
   // Names and phones typed before; and what this form filled in by itself (that may be replaced, what was typed may not).
   const [contacts, setContacts] = useState<Contact[]>([])
+  const [departments, setDepartments] = useState<string[]>([])
   const auto = useRef<Record<string, string>>({})
   useEffect(() => {
     if (screen.contacts) api<Contact[]>('contacts').then(setContacts).catch(() => { /* the form works without it */ })
+    if (screen.fields.some((f) => f.name === 'department')) api<string[]>('departments').then(setDepartments).catch(() => { /* typing still works */ })
   }, [screen])
 
   const usualDriver = (vehicleId: unknown) => allVehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
@@ -184,6 +186,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
     const used = !listed ? [] : [...new Set([
       ...(isName || !pair ? rows.map((r) => r[f.name]) : []),
       ...(f.name === 'vehicle_no' ? vehicles.map((v) => v.vehicle_no) : []),
+      ...(f.name === 'department' ? departments : []),
       ...(isName ? namesIn(contacts) : []),
       ...(pair && !isName ? phonesOf(contacts, values[pair[0]]) : []),
     ])].filter(Boolean).sort()

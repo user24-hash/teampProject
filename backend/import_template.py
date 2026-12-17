@@ -12,6 +12,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from pydantic import ValidationError
 from sqlmodel import Session, select
 
+import contacts
 import history
 import money
 from db import engine
@@ -66,7 +67,7 @@ SHEETS = {
         col("Amount", "amount", "number", True, "50000"), col("PO no.", "po_no"), col("Note", "note")]),
     "Expenses": (ExpenseBase, Expense, {}, [
         col("Date", "date", "date", True, "05-12-2026"), col("Header", "category", "category", True),
-        col("Type", "wheels", ["2W", "4W"]), col("Vehicle no.", "vehicle_no", example="MH21BQ5859"),
+        col("Department", "department", example="ACCOUNTS DEPTT"), col("Type", "wheels", ["2W", "4W"]), col("Vehicle no.", "vehicle_no", example="MH21BQ5859"),
         col("Quantity", "qty", "number", example="26.5"), col("Amount", "amount", "number", True, "3000"),
         col("Paid to", "paid_to"), col("Contact no.", "phone"),
         col("Remarks", "remarks"), col("PO no.", "po_id", example="A PO no. from Advances and POs"),
@@ -207,6 +208,9 @@ class Template:
         for name in SHEETS:
             if name in found:
                 self.read(name, found[name])
+        # After every sheet, so a department typed on Expenses takes the spelling from the Action Plan sheet too.
+        for line in self.session.exec(select(Expense).where(Expense.department != "")).all():
+            line.department = contacts.snap_department(self.session, line.department)
         if not self.errors:  # a bad row would make the PO totals look wrong as well
             self.check_pos()
 

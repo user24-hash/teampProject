@@ -124,6 +124,7 @@ def advance_label(date, amount, note="") -> str:
 class ExpenseBase(Input):
     date: dt.date
     category: str
+    department: str = ""  # optional; the list offers the Action plan departments
     wheels: str = ""
     vehicle_no: str = ""
     qty: Optional[float] = Field(default=None, ge=0)
@@ -153,6 +154,7 @@ class ExpenseBase(Input):
     _cat = field_validator("category")(_required)  # that it exists is checked against the database
     _wheels = field_validator("wheels")(lambda v: _one_of(v, ["", "2W", "4W"]))
     _no = field_validator("vehicle_no")(lambda v: (v or "").strip().upper())
+    _dept = field_validator("department")(lambda v: " ".join((v or "").split()))
 
 
 class Expense(ExpenseBase, table=True):

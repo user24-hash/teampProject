@@ -136,7 +136,7 @@ def advances_and_pos(d: Data):
 
 
 EXPENSE_COLUMNS = ["Date", "Header", "Vehicle no.", "Quantity", "Amount", "Paid to", "Contact",
-                   "Remarks", "Paid from", "Bill date"]
+                   "Remarks", "Paid from", "Bill date", "Department"]
 
 
 def paid_from(d: Data, x):
@@ -148,7 +148,7 @@ def paid_from(d: Data, x):
 
 def expense_row(d: Data, x):
     return [x.date.isoformat(), x.category, x.vehicle_no, x.qty or "", x.amount, x.paid_to,
-            x.phone, x.remarks, paid_from(d, x), x.bill_date.isoformat() if x.bill_date else ""]
+            x.phone, x.remarks, paid_from(d, x), x.bill_date.isoformat() if x.bill_date else "", x.department]
 
 
 def advance_totals(d: Data):
@@ -238,6 +238,24 @@ def spend_by_person(d: Data):
              len(lines), r2(sum(x.amount for x in lines))] for lines in groups.values()]
     rows.sort(key=lambda r: -r[3])
     return [table("Spend by person", ["Paid to", "Contact", "Entries", "Amount"], rows, total_of(rows, [2, 3]))]
+
+
+def spend_by_department(d: Data):
+    groups = defaultdict(list)
+    for x in d.within(d.expenses):
+        groups[key(x.department)].append(x)
+    rows, detail = [], []
+    for lines in sorted(groups.values(), key=lambda lines: -sum(x.amount for x in lines)):
+        name = lines[0].department or "(not entered)"
+        rows.append([name, len(lines), r2(sum(x.amount for x in lines))])
+        by_header = defaultdict(list)
+        for x in lines:
+            by_header[x.category].append(x)
+        detail += sorted(([name, header, len(xs), r2(sum(x.amount for x in xs))] for header, xs in by_header.items()),
+                         key=lambda r: -r[3])
+    return [table("Spend by department", ["Department", "Entries", "Amount"], rows, total_of(rows, [1, 2])),
+            table("Department and header", ["Department", "Header", "Entries", "Amount"], detail,
+                  total_of(detail, [2, 3]))]
 
 
 def personal_vehicles(d: Data):
@@ -420,6 +438,7 @@ REPORTS = {
     "expenses": ("Expenses", expenses_report),
     "fuel-vehicle": ("Fuel and vehicle-wise", fuel_by_vehicle),
     "spend-by-person": ("Spend by person", spend_by_person),
+    "spend-by-department": ("Spend by department", spend_by_department),
     "personal-vehicles": ("Personal vehicles", personal_vehicles),
     "vehicle-master": ("Vehicle Master", vehicle_master),
     "drivers": ("Drivers", drivers_report),

@@ -36,3 +36,27 @@ def contacts(session: Session = Depends(get_session)):
                 seen.pop(key, None)  # re-insert: moves it to the end, the most recent
                 seen[key] = {"name": n, "phone": p}
     return list(seen.values())
+
+
+def _key(text: str) -> str:
+    return " ".join((text or "").upper().split())
+
+
+def department_names(session: Session) -> dict[str, str]:
+    """{KEY: spelling}: the Action plan departments first, then those typed on expenses (the first spelling wins)."""
+    names: dict[str, str] = {}
+    for column, table in ((ActionPlan.department, ActionPlan), (Expense.department, Expense)):
+        for name in session.exec(select(column).where(column != "").order_by(table.id)).all():
+            names.setdefault(_key(name), " ".join(name.split()))
+    names.pop("", None)
+    return names
+
+
+def snap_department(session: Session, typed: str) -> str:
+    """A name that differs from a known one only by capitals or spaces is saved with the known spelling."""
+    return department_names(session).get(_key(typed), typed) if typed else typed
+
+
+@router.get("/departments")
+def departments(session: Session = Depends(get_session)):
+    return sorted(department_names(session).values(), key=str.upper)

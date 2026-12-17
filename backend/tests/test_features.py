@@ -136,7 +136,7 @@ def test_report_excel_matches_the_screen(world):
     assert len(rows) == 1 + len(shown["rows"]) + 1
     assert rows[-1][-1] == shown["total"][-1]
     full = openpyxl.load_workbook(io.BytesIO(world.get("/api/reports/full.xlsx").content))
-    assert len(full.sheetnames) == 24
+    assert len(full.sheetnames) == 26
 
 
 def test_backup_has_every_table_and_row(world):

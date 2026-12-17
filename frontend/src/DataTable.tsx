@@ -274,7 +274,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
       </div>
       {error && <p className="error">{error}</p>}
       <div className="table-wrap">
-        <table>
+        <table className={isExpense ? 'expense-list' : undefined}>
           <thead>
             <tr>
               {isExpense && (
@@ -289,7 +289,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                 <th key={f.name} className={f.type === 'number' ? 'num' : ''}>
                   <span className="headcell">
                     <button className="sort" onClick={() => setSort({ name: f.name, down: sort.name === f.name && !sort.down })}>
-                      {f.label}{sort.name === f.name ? (sort.down ? ' ▼' : ' ▲') : ''}
+                      {f.short ?? f.label}{sort.name === f.name ? (sort.down ? ' ▼' : ' ▲') : ''}
                     </button>
                     <ColumnMenu label={f.label} kind={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
                       choices={screen.dateFilter && f.name === 'date' ? undefined : choicesOf(f)}

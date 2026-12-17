@@ -69,6 +69,8 @@ def init_db():
             connection.exec_driver_sql("ALTER TABLE expense DROP COLUMN particulars")
         if "bill_date" not in have:
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN bill_date DATE")
+        if "department" not in have:
+            connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN department VARCHAR NOT NULL DEFAULT ''")
         if "from_store" not in have:
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN from_store BOOLEAN NOT NULL DEFAULT 0")
         if "salary_from" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(driver)")}:

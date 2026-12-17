@@ -499,3 +499,36 @@ def test_po_view_adds_missing_lines_and_new_expenses(app):
     sheet.get_by_role("button", name="+ Add missing expense line").click()
     expect(app.page.locator("dialog tbody tr")).to_have_count(1)
     expect(app.page.locator("dialog tbody tr")).to_contain_text("Kiran")
+
+
+def test_department_box_offers_the_action_plan_and_keeps_a_new_name(app):
+    app.add("action-plan", department="ACCOUNTS DEPTT")
+    app.go("expenses")
+    with app.page.expect_response("**/api/departments"):
+        app.page.get_by_role("button", name="+ Add expense").click()
+    expect(app.page.locator("#list-department option[value='ACCOUNTS DEPTT']")).to_have_count(1)
+    app.field("Amount ₹").fill("40")
+    app.field("Department").fill("accounts deptt")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    expect(app.row("ACCOUNTS DEPTT")).to_be_visible()  # saved with the Action plan spelling
+    app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Amount ₹").fill("15")
+    app.field("Department").fill("Garden")  # not in the list: saved as typed
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog")).to_have_count(0)
+    assert sorted(x["department"] for x in app.get("expenses")) == ["ACCOUNTS DEPTT", "Garden"]
+
+
+def test_po_view_totals_by_department(app):
+    ids = [app.add("expenses", date="2026-12-01", category=c, amount=a, department=d)["id"] for c, a, d in (
+        ("Diesel", 1000, "IT"), ("Parking", 200, "IT"), ("Diesel", 500, "Food"), ("Parking", 30, ""))]
+    app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids})
+    po = next(e for e in app.get("money-entries") if e["kind"] == "PO")
+    app.go(f"po/{po['id']}")
+    rows = app.page.locator(".by-department tbody tr")
+    expect(rows).to_have_count(3)
+    expect(rows.nth(0)).to_contain_text("IT2₹1,200")
+    expect(rows.nth(1)).to_contain_text("Food1₹500")
+    expect(rows.nth(2)).to_contain_text("(not entered)1₹30")
+    expect(app.page.locator(".by-department tfoot")).to_contain_text("Total4₹1,730")

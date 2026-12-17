@@ -85,7 +85,7 @@ def test_older_database_gets_the_new_columns(tmp_path, monkeypatch):
     db.init_db()  # running it twice is harmless
     engine.dispose()
     check = sqlite3.connect(path)
-    assert check.execute("SELECT amount, advance_id, from_store FROM expense").fetchall() == [(5.0, None, 0)]
+    assert check.execute("SELECT amount, advance_id, from_store, department FROM expense").fetchall() == [(5.0, None, 0, "")]
     check.close()
 
 

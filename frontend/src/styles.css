@@ -57,6 +57,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft
 table { width: 100%; border-collapse: collapse; background: var(--card); }
 th, td { border-bottom: 1px solid var(--line); padding: 8px 7px; text-align: left; vertical-align: top; }
 td.date { white-space: nowrap; }
+.expense-list th { white-space: normal; } /* the expense list has many columns: two-word headings take two lines */
 td.details { overflow-wrap: anywhere; min-width: 240px; }
 th { color: var(--th); background: var(--head); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
 .table-wrap > table { border: 1px solid var(--line); }
@@ -130,7 +131,7 @@ label.select-all { font-weight: 600; }
 .bill-photos img { width: 180px; height: 220px; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; }
 .po-view h2, .print-sheet h2 { margin-top: 18px; }
 .pay { margin-top: 24px; }
-.by-category { max-width: 720px; }
+.by-category, .by-department { max-width: 720px; }
 .status td { vertical-align: top; }
 .by-source { max-width: 520px; }
 .print-only, .print-title, .print-sheet { display: none; }
@@ -273,8 +274,8 @@ table.compact { max-width: 640px; }
   .po-view, .print-sheet { page: po; }
   .print-title, .print-sheet { display: block; }
   .grouped .group-head { break-after: avoid; }
-  .grouped td, .by-category td { print-color-adjust: exact; }
-  .by-category tfoot { display: table-row-group; }
+  .grouped td, .by-category td, .by-department td { print-color-adjust: exact; }
+  .by-category tfoot, .by-department tfoot { display: table-row-group; }
   .po-bill { break-before: page; margin: 0; }
   .po-bill img { max-height: 250mm; }
   .po-view.no-bills .po-bill { display: none; }

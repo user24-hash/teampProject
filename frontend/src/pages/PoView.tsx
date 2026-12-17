@@ -159,6 +159,7 @@ It is in Expenses as "Not billed"; use “+ Add missing expense line” to add i
               </>
             )} />
             : <p className="muted">No line matches the filters.</p>}
+          {lines.length > 0 && <ByDepartment lines={lines} />}
         </>
       )}
       {adding === 'lines' && (
@@ -184,5 +185,33 @@ It is in Expenses as "Not billed"; use “+ Add missing expense line” to add i
         </figure>
       ))}
     </div>
+  )
+}
+
+/** One row per department (no header breakdown); the total equals the lines shown. */
+function ByDepartment({ lines }: { lines: Row[] }) {
+  const groups = new Map<string, Row[]>()
+  for (const x of lines) {
+    const k = String(x.department ?? '').trim().toUpperCase().split(/\s+/).join(' ')
+    groups.set(k, [...(groups.get(k) ?? []), x])
+  }
+  const rows = [...groups.values()].sort((a, b) => sum(b) - sum(a))
+  return (
+    <>
+      <h2>By department</h2>
+      <table className="by-department">
+        <thead><tr><th>Department</th><th className="num">Lines</th><th className="num">Amount</th></tr></thead>
+        <tbody>
+          {rows.map((own) => (
+            <tr key={own[0].department || '-'}>
+              <td data-label="Department">{own[0].department || '(not entered)'}</td>
+              <td data-label="Lines" className="num">{own.length}</td>
+              <td data-label="Amount" className="num">{rupees(sum(own))}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td>Total</td><td className="num">{lines.length}</td><td className="num">{rupees(sum(lines))}</td></tr></tfoot>
+      </table>
+    </>
   )
 }

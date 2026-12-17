@@ -32,7 +32,7 @@ def test_report_totals_agree(client):
 
 def test_every_report_works_empty_and_downloads(client):
     names = [r["name"] for r in client.get("/api/reports").json()]
-    assert len(names) == 15
+    assert len(names) == 16
     for name in names:
         assert client.get(f"/api/reports/{name}").status_code == 200
         assert client.get(f"/api/reports/{name}.xlsx").status_code == 200

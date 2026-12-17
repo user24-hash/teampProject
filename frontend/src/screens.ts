@@ -20,6 +20,8 @@ export interface Field {
   suggest?: boolean
   /** a line of help under the box on the form */
   hint?: string
+  /** a shorter column heading, where the table is tight */
+  short?: string
 }
 
 export interface Screen {
@@ -115,6 +117,8 @@ export const SCREENS = {
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
       { name: 'bill_date', label: 'Bill date', type: 'date', hint: 'The day the bill was paid. Left empty unless you fill it in.' },
       { name: 'category', label: 'Header', type: 'category', default: 'Diesel', filter: true },
+      { name: 'department', label: 'Department', short: 'Dept.', suggest: true, filter: true,
+        hint: 'Optional. The list has the Action plan departments; you can also type a new one.' },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '2W', '4W'], filter: true },
       { name: 'vehicle_no', label: 'Vehicle no.', type: 'vehicleno' },
       { name: 'qty', label: 'Quantity', type: 'number', total: true },

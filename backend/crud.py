@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 import bookings
+import contacts
 import export_xlsx
 import money
 import pay
@@ -193,6 +194,7 @@ def make_crud_router(name, base, table, date_field):
                 pay.check_attendance_open(session, [item.driver_id], item.date)
             if table is Expense:
                 money.check_category(session, item.category)
+                row.department = contacts.snap_department(session, row.department)
                 money.check_advance(session, item.advance_id)
                 if not row.advance_id and not row.from_store:
                     row.advance_id = money.pick_advance(session, row.amount)
@@ -213,6 +215,7 @@ def make_crud_router(name, base, table, date_field):
                     item.po_no = row.po_no or money.next_po_no(session)
             if table is Expense:
                 money.check_category(session, item.category, row.category)
+                item.department = contacts.snap_department(session, item.department)
                 pay.check_expense_change(session, row, item)
                 money.check_advance(session, item.advance_id)
                 if not item.advance_id and not item.from_store:
