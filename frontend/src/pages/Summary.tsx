@@ -27,6 +27,54 @@ function Bars({ title, rows }: { title: string; rows: [string, number][] }) {
   )
 }
 
+/** Department spending with its own date range; the figures come from the "Spend by department" report. */
+function Departments() {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [tables, setTables] = useState<{ rows: any[][]; total: any[] | null }[] | null>(null)
+  const [error, setError] = useState('')
+  const query = new URLSearchParams(Object.entries({ start: from, end: to }).filter(([, v]) => v)).toString()
+  useEffect(() => {
+    let latest = true
+    api(`reports/spend-by-department?${query}`)
+      .then((r) => { if (latest) { setTables(r.tables); setError('') } })
+      .catch((e) => latest && setError(e.message))
+    return () => { latest = false }
+  }, [query])
+  const [totals, detail] = tables ?? [{ rows: [], total: null }, { rows: [], total: null }]
+  return (
+    <div className="by-department-dash">
+      <h3>Spending by department</h3>
+      <div className="filters">
+        <label>From <DateBox value={from} onChange={setFrom} /></label>
+        <label>To <DateBox value={to} onChange={setTo} /></label>
+        <span className="muted">Empty means all dates.</span>
+      </div>
+      {error && <p className="error">{error}</p>}
+      <div className="two">
+        <Bars title="Spend by department" rows={totals.rows.map((r) => [r[0], r[2]] as [string, number])} />
+        <div className="panel">
+          <h2>Department and header</h2>
+          {!detail.rows.length && <p className="muted">No spending yet.</p>}
+          {detail.rows.length > 0 && (
+            <table className="log">
+              <thead><tr><th>Department</th><th>Header</th><th className="num">Entries</th><th className="num">Amount</th></tr></thead>
+              <tbody>
+                {detail.rows.map((r, i) => (
+                  <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td className="num">{r[2]}</td><td className="num">{rupees(r[3])}</td></tr>
+                ))}
+              </tbody>
+              {detail.total && (
+                <tfoot><tr><td colSpan={2}>Total</td><td className="num">{detail.total[2]}</td><td className="num">{rupees(detail.total[3])}</td></tr></tfoot>
+              )}
+            </table>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: string) => void }) {
   return (
     <div className="panel">
@@ -174,6 +222,7 @@ export default function Summary() {
         <Bars title="Spending by day (last 10 days with spending)"
           rows={s.spend.by_day.map(([d, v]: [string, number]) => [showDate(d), v])} />
       </div>
+      <Departments />
       <div className="two">
         <div className="panel">
           <h2>Work to be done</h2>

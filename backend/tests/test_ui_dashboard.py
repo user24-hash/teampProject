@@ -89,3 +89,25 @@ def test_things_to_check_opens_the_checks_report(app):
     app.go("summary")
     app.page.locator(".work").get_by_role("link", name="Check entries").click()
     expect(app.page.get_by_role("heading", name="Checks")).to_be_visible()  # waits for the screen to switch
+
+
+def test_dashboard_spending_by_department_with_a_date_range(app):
+    for day, cat, amount, dept in (("2026-12-01", "Diesel", 1000, "IT"), ("2026-12-05", "Parking", 200, "IT"),
+                                   ("2026-12-05", "Diesel", 500, "Food"), ("2026-12-09", "Parking", 30, "")):
+        app.add("expenses", date=day, category=cat, amount=amount, department=dept)
+    app.go("summary")
+    box = app.page.locator(".by-department-dash")
+    bars = box.locator(".bars > div")
+    expect(bars).to_have_count(3)  # all dates at first
+    expect(bars.nth(0)).to_contain_text("IT₹1,200")
+    expect(bars.nth(2)).to_contain_text("(not entered)₹30")
+    rows = box.locator("tbody tr")
+    expect(rows).to_have_count(4)
+    expect(rows.nth(0)).to_contain_text("ITDiesel1₹1,000")
+    expect(box.locator("tfoot")).to_contain_text("Total4₹1,730")
+    box.locator("label", has_text="From").locator("input[type=text]").fill("05-12-2026")
+    box.locator("label", has_text="To").locator("input[type=text]").fill("05-12-2026")
+    expect(bars).to_have_count(2)
+    expect(bars.nth(0)).to_contain_text("Food₹500")
+    expect(bars.nth(1)).to_contain_text("IT₹200")
+    expect(box.locator("tfoot")).to_contain_text("Total2₹700")
