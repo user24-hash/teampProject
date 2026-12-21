@@ -32,15 +32,19 @@ SCREENS = [
     ("drivers", "+ Add driver", {"Name": "New Man", "Salary ₹": "22000"}, "New Man", "Remarks", "changed"),
     ("plan", "+ Add department", {"Department": "IT", "Strength": "3"}, "IT", "Remarks", "changed"),
     ("plan", "+ Add location", {"Location": "N5", "Capacity": "4"}, "N5", "Capacity", "9"),
+    ("departments", "+ Add department", {"Name": "Stores"}, "Stores", "Name", "Stores Deptt"),
 ]
 
 
 @pytest.mark.parametrize("page_name, button, values, shown, field, new", SCREENS,
                          ids=[s[1].removeprefix("+ Add ") for s in SCREENS])
 def test_add_edit_delete_on_screen(app, page_name, button, values, shown, field, new):
+    if page_name == "plan":
+        app.add("departments", name="IT")  # the Action plan picks its department from the master
     open_add(app, page_name, button)
     for label, value in values.items():
-        app.field(label).fill(value)
+        box = app.field(label)
+        box.select_option(value) if box.evaluate("e => e.tagName") == "SELECT" else box.fill(value)
     save(app)
     row = app.row(shown)
     expect(row).to_have_count(1)

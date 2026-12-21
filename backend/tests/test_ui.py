@@ -276,7 +276,7 @@ def test_every_report_fits_a_printed_page(app):
 
 
 @pytest.mark.parametrize("page_name", ["summary", "arrivals", "departures", "expenses", "money", "vehicles",
-                                       "drivers", "attendance", "plan", "reports", "history"])
+                                       "drivers", "attendance", "plan", "departments", "reports", "history"])
 def test_phone_screen_has_nothing_sideways(app, page_name):
     long_data(app)
     app.page.set_viewport_size({"width": 390, "height": 780})

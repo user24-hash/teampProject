@@ -9,6 +9,7 @@ import openpyxl
 from sqlmodel import Session, SQLModel, select
 
 import history
+import contacts
 from corrections import VEHICLES, fix_guest_names, fix_person
 from db import backup, engine, init_db
 from models import (TABLES, ActionPlan, Driver, Expense, GuestTrip, MoneyEntry, StayLocation, Vehicle,
@@ -81,8 +82,11 @@ def label(value) -> str:
     return re.sub(r"[^A-Z0-9]", "", text(value).upper())
 
 
+MASTERS = ("expense_category", "department")  # lists, not data: an import adds to them and a reset keeps them
+
+
 def has_data(session) -> bool:
-    return any(session.exec(select(t)).first() for _, t, _date in TABLES.values() if t.__tablename__ != "expense_category")
+    return any(session.exec(select(t)).first() for _, t, _date in TABLES.values() if t.__tablename__ not in MASTERS)
 
 
 class Importer:
@@ -280,7 +284,7 @@ class Importer:
                 continue
             start, end = date_range(row.get(7))
             self.add(ActionPlan(
-                department=department, responsible_person=text(row.get(4)), phone=text(row.get(5)),
+                department=contacts.add_department(self.session, department), responsible_person=text(row.get(4)), phone=text(row.get(5)),
                 strength=int(number(row.get(6)) or 0), from_date=start, to_date=end,
                 from_location=text(row.get(8)), pick_time=as_time(row.get(9)),
                 two_wh=int(number(row.get(10)) or 0), four_wh=int(number(row.get(11)) or 0),
@@ -312,7 +316,7 @@ def import_workbook(path, reset=False):
                 raise ImportStop("The database already has data. Use --reset to replace it.")
             backup(f"before-reset-{dt.datetime.now():%Y-%m-%d-%H%M%S}")
             for t in reversed(SQLModel.metadata.sorted_tables):
-                if t.name not in ("audit_log", "expense_category"):
+                if t.name not in ("audit_log", *MASTERS):
                     session.exec(t.delete())
         session.info["no_history"] = True  # one line for the whole import, not one per row
         importer = Importer(book, session)

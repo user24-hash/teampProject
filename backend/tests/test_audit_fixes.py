@@ -80,6 +80,7 @@ def test_a_mistyped_year_does_not_flood_or_break_daily_needs(client):
 
 def test_renames_keep_their_links(client):
     place = add(client, "stay-locations", name="Hall A", capacity=5)
+    add(client, "departments", name="D")
     add(client, "action-plan", department="D", strength=20, from_location="hall a")
     client.put(f"/api/stay-locations/{place['id']}", json={"name": "Hall B", "capacity": 5})
     assert client.get("/api/action-plan").json()[0]["from_location"] == "Hall B"

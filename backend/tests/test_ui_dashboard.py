@@ -49,6 +49,7 @@ def test_month_grid_keys_and_arrows(app):
 def test_dashboard_shows_spending_work_and_vehicles_for_a_day(app):
     expense(app, 250, "Raju")
     app.add("vehicles", vehicle_no="MH1", wheels="4W")
+    app.add("departments", name="Ground")
     app.add("action-plan", department="Ground", from_date="2026-12-20", four_wh=3)
     app.go("summary")
     expect(app.page.locator("h1")).to_have_text("Dashboard")
@@ -92,6 +93,8 @@ def test_things_to_check_opens_the_checks_report(app):
 
 
 def test_dashboard_spending_by_department_with_a_date_range(app):
+    for name in ("IT", "Food"):
+        app.add("departments", name=name)
     for day, cat, amount, dept in (("2026-12-01", "Diesel", 1000, "IT"), ("2026-12-05", "Parking", 200, "IT"),
                                    ("2026-12-05", "Diesel", 500, "Food"), ("2026-12-09", "Parking", 30, "")):
         app.add("expenses", date=day, category=cat, amount=amount, department=dept)

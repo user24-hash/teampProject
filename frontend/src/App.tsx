@@ -37,6 +37,7 @@ const PAGES: [string, string, () => ReactNode][] = [
   ['money', 'Money & Expenses', () => <Money />],
   ['po', '', () => <PoView />], // no menu item: opened from a PO on the Money screen
   ['categories', 'Expense Header Master', () => <DataTable screen={SCREENS.categories} />],
+  ['departments', 'Department Master', () => <DataTable screen={SCREENS.departments} />],
   ['vehicles', 'Vehicle Master', () => <VehicleMaster key="list" start="list" />],
   ['drivers', 'Drivers Master', () => <DataTable screen={SCREENS.drivers} />],
   ['register', 'Vehicle Register', () => <DataTable screen={SCREENS.register} />],
@@ -51,7 +52,7 @@ const PAGES: [string, string, () => ReactNode][] = [
 const MENU: [string, string[]][] = [
   ['', ['summary']],
   ['Daily work', ['arrivals', 'demos', 'status', 'register', 'attendance', 'money']],
-  ['Masters', ['vehicles', 'drivers', 'categories']],
+  ['Masters', ['vehicles', 'drivers', 'categories', 'departments']],
   ['Other', ['plan', 'reports', 'history']],
 ]
 const titleOf = (key: string) => PAGES.find(([k]) => k === key)![1]

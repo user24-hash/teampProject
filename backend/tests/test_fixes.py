@@ -43,6 +43,7 @@ def test_checks_and_daily_needs(client):
     tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
     client.post("/api/trips", json={**TRIP, "date": tomorrow, "guest_count": 3})
     client.post("/api/stay-locations", json={"name": "N5", "capacity": 2})
+    client.post("/api/departments", json={"name": "Food"})
     client.post("/api/action-plan", json={"department": "Food", "strength": 5, "from_location": "n5",
                                           "from_date": tomorrow, "four_wh": 1})
     client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 5})

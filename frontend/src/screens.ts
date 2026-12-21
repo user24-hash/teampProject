@@ -1,7 +1,7 @@
 /** One entry per list screen. The table and the form are both built from this. */
 import { todayIso } from './api'
 
-export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'vehicleno' | 'driver' | 'category'
+export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'vehicleno' | 'driver' | 'category' | 'department'
 
 export interface Field {
   name: string
@@ -117,8 +117,8 @@ export const SCREENS = {
       { name: 'date', label: 'Date', type: 'date', required: true, get default() { return todayIso() } },
       { name: 'bill_date', label: 'Bill date', type: 'date', hint: 'The day the bill was paid. Left empty unless you fill it in.' },
       { name: 'category', label: 'Header', type: 'category', default: 'Diesel', filter: true },
-      { name: 'department', label: 'Department', short: 'Dept.', suggest: true, filter: true,
-        hint: 'Optional. The list has the Action plan departments; you can also type a new one.' },
+      { name: 'department', label: 'Department', short: 'Dept.', type: 'department', filter: true,
+        hint: 'Optional. Pick from the Department Master.' },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '2W', '4W'], filter: true },
       { name: 'vehicle_no', label: 'Vehicle no.', type: 'vehicleno' },
       { name: 'qty', label: 'Quantity', type: 'number', total: true },
@@ -190,7 +190,7 @@ export const SCREENS = {
     endpoint: 'action-plan',
     contacts: [['responsible_person', 'phone']],
     fields: [
-      { name: 'department', label: 'Department', required: true },
+      { name: 'department', label: 'Department', type: 'department', required: true },
       { name: 'responsible_person', label: 'Responsible person' },
       { name: 'phone', label: 'Contact no.' },
       { name: 'strength', label: 'Strength', type: 'number', default: 0, total: true },
@@ -224,6 +224,15 @@ export const SCREENS = {
     fields: [
       { name: 'name', label: 'Name', required: true },
       { name: 'unit', label: 'Quantity unit', type: 'select', options: ['', 'L', 'kg', 'Nos'] },
+      { name: 'active', label: 'Active', type: 'bool', default: true },
+    ],
+  } as Screen,
+  departments: {
+    title: 'Department Master',
+    singular: 'department',
+    endpoint: 'departments',
+    fields: [
+      { name: 'name', label: 'Name', required: true },
       { name: 'active', label: 'Active', type: 'bool', default: true },
     ],
   } as Screen,

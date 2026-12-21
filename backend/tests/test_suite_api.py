@@ -255,6 +255,7 @@ def test_REP_14_daily_needs(client):
     add(client, "trips", direction="Arrival", guest_name="a", date=day(1), guest_count=2)
     add(client, "trips", direction="Arrival", guest_name="b", date=day(1), guest_count=5, status="Cancelled")
     add(client, "trips", direction="Departure", guest_name="c", date=day(2), vehicle_id=car["id"])
+    add(client, "departments", name="Kitchen")
     add(client, "action-plan", department="Kitchen", strength=4, from_date=day(1), to_date=day(1), four_wh=1)
     table = tables(client, "daily-needs", f"start={day(-5)}")[0]
     assert table["rows"] == [[day(0), 0, 0, 0, 0, 0, 0, 0, 0, 0], [day(1), 1, 2, 0, 0, 1, 4, 0, 1, 0],

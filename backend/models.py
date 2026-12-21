@@ -225,6 +225,18 @@ class ExpenseCategory(ExpenseCategoryBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
 
 
+class DepartmentBase(Input):
+    """Department Master: expenses and the Action plan pick their department from it."""
+    name: str = Field(unique=True)
+    active: bool = True
+
+    _name = field_validator("name")(lambda v: " ".join(_required(v).split()))
+
+
+class Department(DepartmentBase, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+
+
 class HireBase(Input):
     """A vehicle taken on rent. Rent counts only the days marked used."""
     vehicle_id: int = Field(foreign_key="vehicle.id")
@@ -352,5 +364,6 @@ TABLES = {
     "vehicle-register": (VehicleUseBase, VehicleUse, "date"),
     "demo-sessions": (DemoSessionBase, DemoSession, "date"),
     "expense-categories": (ExpenseCategoryBase, ExpenseCategory, None),
+    "departments": (DepartmentBase, Department, None),
     "hires": (HireBase, Hire, "start_date"),
 }

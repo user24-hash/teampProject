@@ -108,6 +108,7 @@ def test_guests_report(world):
 def test_teams_report(client):
     add(client, "vehicles", wheels="2W", vehicle_no="MH1")
     add(client, "stay-locations", name="Vasanti", capacity=60)
+    add(client, "departments", name="Ground")
     add(client, "action-plan", department="Ground", strength=10, from_location="VASANTI", two_wh=3, bus=1)
     teams, need, capacity = tables(client, "teams")
     assert teams["total"][3] == 10
@@ -142,7 +143,7 @@ def test_report_excel_matches_the_screen(world):
 def test_backup_has_every_table_and_row(world):
     book = openpyxl.load_workbook(io.BytesIO(world.get("/api/export.xlsx").content))
     assert book.sheetnames == ["vehicles", "drivers", "trips", "expenses", "money-entries", "action-plan",
-                               "stay-locations", "attendance", "vehicle-register", "demo-sessions", "expense-categories", "hires", "history"]
+                               "stay-locations", "attendance", "vehicle-register", "demo-sessions", "expense-categories", "departments", "hires", "history"]
     assert book["expenses"].max_row == 5
 
 

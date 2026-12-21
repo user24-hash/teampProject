@@ -18,7 +18,7 @@ NAMES = {"vehicles": "Vehicle", "drivers": "Driver", "trips": "Guest trip", "exp
          "money-entries": "Advance / PO", "action-plan": "Action plan", "stay-locations": "Stay location",
          "attendance": "Attendance", "vehicle-register": "Vehicle register",
          "demo-sessions": "Demo session",
-         "expense-categories": "Expense header", "hires": "Hired vehicle"}
+         "expense-categories": "Expense header", "departments": "Department", "hires": "Hired vehicle"}
 KINDS = {table: NAMES[name] for name, (_, table, _date) in TABLES.items()}
 # Internal id columns are written to the history as the name they stand for.
 LOOKUPS = {"vehicle_id": ("vehicle no.", Vehicle.__table__, "vehicle_no"),

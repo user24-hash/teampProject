@@ -501,26 +501,35 @@ def test_po_view_adds_missing_lines_and_new_expenses(app):
     expect(app.page.locator("dialog tbody tr")).to_contain_text("Kiran")
 
 
-def test_department_box_offers_the_action_plan_and_keeps_a_new_name(app):
-    app.add("action-plan", department="ACCOUNTS DEPTT")
+def test_department_master_screen_feeds_the_expense_dropdown_and_renames(app):
+    app.go("departments")
+    for name in ("ACCOUNTS DEPTT", "Garden"):
+        app.page.get_by_role("button", name="+ Add department").click()
+        app.field("Name").fill(name)
+        app.page.get_by_role("button", name="Save").click()
+        expect(app.page.locator("dialog")).to_have_count(0)
+    garden = next(d for d in app.get("departments") if d["name"] == "Garden")
+    app.page.request.put(f"{app.url}/api/departments/{garden['id']}", data={"name": "Garden", "active": False})
     app.go("expenses")
     with app.page.expect_response("**/api/departments"):
         app.page.get_by_role("button", name="+ Add expense").click()
-    expect(app.page.locator("#list-department option[value='ACCOUNTS DEPTT']")).to_have_count(1)
+    box = app.field("Department")
+    expect(box.locator("option")).to_have_text(["—", "ACCOUNTS DEPTT"])  # a switched-off one is not offered
     app.field("Amount ₹").fill("40")
-    app.field("Department").fill("accounts deptt")
+    box.select_option("ACCOUNTS DEPTT")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog")).to_have_count(0)
-    expect(app.row("ACCOUNTS DEPTT")).to_be_visible()  # saved with the Action plan spelling
-    app.page.get_by_role("button", name="+ Add expense").click()
-    app.field("Amount ₹").fill("15")
-    app.field("Department").fill("Garden")  # not in the list: saved as typed
-    app.page.get_by_role("button", name="Save").click()
-    expect(app.page.locator("dialog")).to_have_count(0)
-    assert sorted(x["department"] for x in app.get("expenses")) == ["ACCOUNTS DEPTT", "Garden"]
+    accounts = next(d for d in app.get("departments") if d["name"] == "ACCOUNTS DEPTT")
+    app.page.request.put(f"{app.url}/api/departments/{accounts['id']}", data={"name": "ACCOUNTS", "active": True})
+    app.go("money")
+    app.go("expenses")
+    expect(app.row("ACCOUNTS")).to_be_visible()
+    assert [x["department"] for x in app.get("expenses")] == ["ACCOUNTS"]
 
 
 def test_po_view_totals_by_department(app):
+    for name in ("IT", "Food"):
+        app.add("departments", name=name)
     ids = [app.add("expenses", date="2026-12-01", category=c, amount=a, department=d)["id"] for c, a, d in (
         ("Diesel", 1000, "IT"), ("Parking", 200, "IT"), ("Diesel", 500, "Food"), ("Parking", 30, ""))]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids})

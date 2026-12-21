@@ -17,7 +17,7 @@ import money
 import pay
 from db import get_session
 from models import (FIXED_CATEGORIES, PAY_CATEGORIES, ExpenseCategory, Hire, HireDay, Payment,
-                    ActionPlan, Attendance, Bill, DemoSession, Driver, Expense, GuestTrip, MoneyEntry, StayLocation, Vehicle,
+                    ActionPlan, Attendance, Bill, DemoSession, Department, Driver, Expense, GuestTrip, MoneyEntry, StayLocation, Vehicle,
                     VehicleUse, norm_vehicle)
 from reports import key
 
@@ -51,11 +51,15 @@ def check_not_used(session: Session, row):
             raise HTTPException(409, f"Cannot delete: the app needs the header '{row.name}'.")
         uses["expense line(s) (switch it off instead)"] = len(
             session.exec(select(Expense).where(Expense.category == row.name)).all())
+    if isinstance(row, Department):
+        uses["expense line(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(Expense)).all())
+        uses["Action plan row(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(ActionPlan)).all())
     if isinstance(row, Hire):
         uses["rent payment(s)"] = len(session.exec(select(Payment).where(Payment.hire_id == row.id)).all())
     found = " and ".join(f"{n} {what}" for what, n in uses.items() if n)
     if found:
-        raise HTTPException(409, f"Cannot delete: it is used in {found}.")
+        hint = " (untick Active instead)" if isinstance(row, Department) else ""
+        raise HTTPException(409, f"Cannot delete: it is used in {found}{hint}.")
 
 
 class StatusChange(BaseModel):
@@ -179,6 +183,10 @@ def make_crud_router(name, base, table, date_field):
         with money.lock:
             if table is ExpenseCategory:
                 check_category_change(session, None, item)
+            if table is Department:
+                contacts.check_department_change(session, None, item)
+            if table is ActionPlan:
+                row.department = contacts.department_in_master(session, row.department)
             if table is MoneyEntry and row.kind == "PO" and not row.po_no:
                 row.po_no = money.next_po_no(session)
             if table in (GuestTrip, DemoSession):
@@ -194,7 +202,7 @@ def make_crud_router(name, base, table, date_field):
                 pay.check_attendance_open(session, [item.driver_id], item.date)
             if table is Expense:
                 money.check_category(session, item.category)
-                row.department = contacts.snap_department(session, row.department)
+                row.department = contacts.department_in_master(session, row.department)
                 money.check_advance(session, item.advance_id)
                 if not row.advance_id and not row.from_store:
                     row.advance_id = money.pick_advance(session, row.amount)
@@ -215,7 +223,7 @@ def make_crud_router(name, base, table, date_field):
                     item.po_no = row.po_no or money.next_po_no(session)
             if table is Expense:
                 money.check_category(session, item.category, row.category)
-                item.department = contacts.snap_department(session, item.department)
+                item.department = contacts.department_in_master(session, item.department, row.department)
                 pay.check_expense_change(session, row, item)
                 money.check_advance(session, item.advance_id)
                 if not item.advance_id and not item.from_store:
@@ -228,6 +236,10 @@ def make_crud_router(name, base, table, date_field):
                         session.add(line)
             if table is ExpenseCategory:
                 check_category_change(session, row, item)
+            if table is Department:
+                contacts.check_department_change(session, row, item)
+            if table is ActionPlan:
+                item.department = contacts.department_in_master(session, item.department, row.department)
             if table is Attendance:
                 pay.check_attendance_open(session, [row.driver_id], row.date)
                 pay.check_attendance_open(session, [item.driver_id], item.date)

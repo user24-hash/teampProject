@@ -208,9 +208,6 @@ class Template:
         for name in SHEETS:
             if name in found:
                 self.read(name, found[name])
-        # After every sheet, so a department typed on Expenses takes the spelling from the Action Plan sheet too.
-        for line in self.session.exec(select(Expense).where(Expense.department != "")).all():
-            line.department = contacts.snap_department(self.session, line.department)
         if not self.errors:  # a bad row would make the PO totals look wrong as well
             self.check_pos()
 
@@ -285,6 +282,8 @@ class Template:
             problems.append(duplicate)
             saved = None
         if saved and not problems:
+            if table in (Expense, ActionPlan) and saved.department:  # a new department joins the master
+                saved.department = contacts.add_department(self.session, saved.department)
             self.session.add(saved)
             self.session.flush()
         self.remember(table, data, saved.id if saved and not problems else None)

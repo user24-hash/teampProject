@@ -55,6 +55,11 @@ def init_db():
         have = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(driver)")}
     if have and "salary_from" not in have:
         backup("before-salary-upgrade")
+    with engine.begin() as connection:
+        new_master = not connection.exec_driver_sql(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'department'").first()
+    if new_master and have:
+        backup("before-department-master")
     SQLModel.metadata.create_all(engine)
     with engine.begin() as connection:
         have = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(expense)")}
@@ -82,6 +87,25 @@ def init_db():
         if "driver_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}:
             connection.exec_driver_sql("ALTER TABLE vehicle_register ADD COLUMN driver_id INTEGER REFERENCES driver(id)")
         ensure_categories(connection)
+        if new_master:
+            fill_departments(connection)
+
+
+def fill_departments(connection):
+    """First start with the Department Master: it gets every department already typed (the Action plan
+    first, then expenses; the first spelling wins), and other spellings of the same name take that one."""
+    spelling = {}
+    for table in ("action_plan", "expense"):
+        for (name,) in connection.exec_driver_sql(f"SELECT department FROM {table} WHERE department <> '' ORDER BY id"):
+            spelling.setdefault(" ".join(name.upper().split()), " ".join(name.split()))
+    spelling.pop("", None)
+    for name in spelling.values():
+        connection.exec_driver_sql("INSERT INTO department (name, active) VALUES (?, 1)", (name,))
+    for table in ("action_plan", "expense"):
+        for row_id, name in connection.exec_driver_sql(f"SELECT id, department FROM {table} WHERE department <> ''").all():
+            right = spelling.get(" ".join(name.upper().split()))
+            if right and right != name:
+                connection.exec_driver_sql(f"UPDATE {table} SET department = ? WHERE id = ?", (right, row_id))
 
 
 def get_session(request: Request):

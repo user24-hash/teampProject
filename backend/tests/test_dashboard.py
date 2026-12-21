@@ -45,6 +45,7 @@ def test_vehicles_total_against_allocated(client):
     driver = add(client, "drivers", name="A")
     car = add(client, "vehicles", vehicle_no="MH1", wheels="4W", driver_id=driver["id"])
     add(client, "vehicles", vehicle_no="MH2", wheels="4W")
+    add(client, "departments", name="Ground")
     add(client, "action-plan", department="Ground", from_date="2026-12-20", to_date="2026-12-22", four_wh=2)
     for name, time in (("G1", "09:00"), ("G2", "15:00")):  # the same car twice counts once
         add(client, "trips", direction="Arrival", guest_name=name, date="2026-12-21", time=time, vehicle_id=car["id"])

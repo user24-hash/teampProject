@@ -11,11 +11,14 @@ SAMPLES = {
     "money-entries": {"date": "2026-12-01", "kind": "Advance", "amount": 1000},
     "action-plan": {"department": "Food"},
     "stay-locations": {"name": "N5", "capacity": 4},
+    "departments": {"name": "Ops"},
 }
 
 
 @pytest.mark.parametrize("name", SAMPLES)
 def test_add_list_edit_delete(client, name):
+    if name == "action-plan":  # its department must be in the Department Master
+        client.post("/api/departments", json={"name": "Food"})
     made = client.post(f"/api/{name}", json=SAMPLES[name])
     assert made.status_code == 201, made.text
     item = made.json()

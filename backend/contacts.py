@@ -1,11 +1,11 @@
 """Names and phone numbers already typed anywhere, so the next form can fill the phone from the name (and the name from the phone)."""
 import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from db import get_session
-from models import ActionPlan, DemoSession, Driver, Expense, GuestTrip
+from models import ActionPlan, DemoSession, Department, Driver, Expense, GuestTrip
 
 router = APIRouter(prefix="/api")
 
@@ -42,21 +42,35 @@ def _key(text: str) -> str:
     return " ".join((text or "").upper().split())
 
 
-def department_names(session: Session) -> dict[str, str]:
-    """{KEY: spelling}: the Action plan departments first, then those typed on expenses (the first spelling wins)."""
-    names: dict[str, str] = {}
-    for column, table in ((ActionPlan.department, ActionPlan), (Expense.department, Expense)):
-        for name in session.exec(select(column).where(column != "").order_by(table.id)).all():
-            names.setdefault(_key(name), " ".join(name.split()))
-    names.pop("", None)
-    return names
+def department_in_master(session: Session, typed: str, old: str = "") -> str:
+    """The master's spelling of a typed department (capitals and spaces do not matter). Empty stays empty.
+    A switched-off department takes no new records, but a record that already has it keeps it."""
+    if not typed:
+        return typed
+    found = next((d for d in session.exec(select(Department)).all() if _key(d.name) == _key(typed)), None)
+    if not found or (not found.active and _key(typed) != _key(old)):
+        raise HTTPException(422, f"Department '{typed}' is not in the Department Master.")
+    return found.name
 
 
-def snap_department(session: Session, typed: str) -> str:
-    """A name that differs from a known one only by capitals or spaces is saved with the known spelling."""
-    return department_names(session).get(_key(typed), typed) if typed else typed
+def add_department(session: Session, typed: str) -> str:
+    """For Excel import: a department missing from the master is added to it."""
+    found = next((d for d in session.exec(select(Department)).all() if _key(d.name) == _key(typed)), None)
+    if found:
+        return found.name
+    row = Department(name=" ".join(typed.split()))
+    session.add(row)
+    session.flush()
+    return row.name
 
 
-@router.get("/departments")
-def departments(session: Session = Depends(get_session)):
-    return sorted(department_names(session).values(), key=str.upper)
+def check_department_change(session: Session, row, item):
+    """Row is None for a new department. A rename moves the expenses and Action plan rows with it."""
+    if any(_key(d.name) == _key(item.name) and (not row or d.id != row.id) for d in session.exec(select(Department)).all()):
+        raise HTTPException(409, "This department already exists.")
+    if row and item.name != row.name:
+        for table in (Expense, ActionPlan):
+            for line in session.exec(select(table).where(table.department != "")).all():
+                if _key(line.department) == _key(row.name):
+                    line.department = item.name
+                    session.add(line)
