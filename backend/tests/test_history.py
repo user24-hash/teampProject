@@ -27,7 +27,7 @@ def test_saving_without_changes_or_a_refused_change_records_nothing(client):
     count = len(history(client))
     client.put(f"/api/vehicles/{car['id']}", json={"vehicle_no": "MH1"})
     assert client.delete(f"/api/vehicles/{car['id']}").status_code == 409
-    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": -1})
+    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": -1})
     assert len(history(client)) == count
 
 
@@ -44,7 +44,7 @@ def test_po_changes_are_recorded(client):
     line = spend(client, 100)
     po = client.post("/api/money/make-po", json={"expense_ids": [line["id"]], "po_no": "P-9"}).json()
     assert any(x["what"] == "Expense" and x["changes"] == "PO: (empty) → P-9" for x in history(client))
-    client.put(f"/api/expenses/{line['id']}", json={"date": "2026-12-01", "category": "Diesel", "amount": 60})
+    client.put(f"/api/expenses/{line['id']}", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 60})
     assert any(x["what"] == "Advance / PO" and "amount: 100 → 60" in x["changes"] for x in history(client))
     client.delete(f"/api/money-entries/{po['id']}")
     assert any(x["changes"] == "PO: P-9 → (empty)" for x in history(client))

@@ -245,6 +245,7 @@ def test_UI_05_keyboard_only(app):
     app.page.keyboard.press("Enter")
     expect(app.field("Date")).to_be_focused()
     app.field("Date").fill(day(0))
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").focus()
     app.page.keyboard.type("25")
     app.page.keyboard.press("Enter")

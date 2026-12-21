@@ -66,6 +66,12 @@ class VehicleBase(Input):
     from_whom: str = ""
     driver_id: Optional[int] = Field(default=None, foreign_key="driver.id")
     remarks: str = ""
+    # Fuel tracking starts on fuel_start_date, with about start_fuel litres in the tank. Blank: not tracked.
+    tank_litres: Optional[float] = Field(default=None, gt=0, le=MOST)
+    start_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)
+    fuel_start_date: Optional[dt.date] = None
+    expected_kmpl: Optional[float] = Field(default=None, gt=0, le=1000)  # what it should give, set by the user
+    no_fuel_tracking: bool = False  # hired or personal: its trips need km only
 
     _wheels = field_validator("wheels")(lambda v: _one_of(v, ["2W", "4W"]))
     _no = field_validator("vehicle_no")(lambda v: _required(norm_vehicle(v)))
@@ -137,6 +143,14 @@ class ExpenseBase(Input):
     # How it was paid, chosen by hand: from one advance, or still to be collected from Store, or not set.
     advance_id: Optional[int] = Field(default=None, foreign_key="money_entry.id")
     from_store: bool = False
+    full_tank: bool = False  # fuel only: the tank was filled to full (used for the average)
+    trip_id: Optional[int] = Field(default=None, foreign_key="vehicle_register.id")  # the trip it was paid on
+
+    @model_validator(mode="after")
+    def _fuel_litres(self):
+        if self.category in FUEL and not self.qty:
+            raise ValueError("enter the litres from the fuel bill")
+        return self
 
     @model_validator(mode="after")
     def _one_source(self):
@@ -172,13 +186,31 @@ class VehicleUseBase(Input):
     driver_id: Optional[int] = Field(default=None, foreign_key="driver.id")  # only for a 4W
     from_place: str = ""
     to_place: str = ""
-    approx_km: Optional[float] = Field(default=None, ge=0)
+    approx_km: Optional[float] = Field(default=None, ge=0)  # "Km run": closing - opening when the meter is read
     time_out: Optional[dt.time] = None
     time_in: Optional[dt.time] = None
     vehicle_status: str = ""
     remarks: str = ""
+    opening_km: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+    closing_km: Optional[float] = Field(default=None, ge=0, le=10_000_000)
+    opening_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)  # fuel in the tank when it goes out
+    closing_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)  # fuel left after the trip, read off the gauge
 
     _name = field_validator("person_name")(_required)
+
+    @model_validator(mode="after")
+    def _meter(self):
+        if self.closing_fuel is not None and self.closing_km is None:
+            raise ValueError("enter the closing km with the fuel left")
+        if self.closing_km is not None and self.opening_km is None:
+            raise ValueError("enter the opening km before the closing km")
+        if self.opening_km is not None:
+            if self.time_out is None:
+                raise ValueError("enter the taken time with the km, so the trips of a day are in order")
+            if self.closing_km is not None and self.closing_km < self.opening_km:
+                raise ValueError("closing km cannot be less than opening km")
+            self.approx_km = None if self.closing_km is None else round(self.closing_km - self.opening_km, 1)
+        return self
 
 
 class VehicleUse(VehicleUseBase, table=True):

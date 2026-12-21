@@ -13,6 +13,8 @@ def add(client, resource, **data):
 
 
 def spend(client, amount, day="2026-12-01", category="Diesel", **extra):
+    if category in ("Diesel", "Petrol", "CNG"):
+        extra.setdefault("qty", 1)  # a fuel bill has its litres
     return add(client, "expenses", date=day, category=category, amount=amount, **extra)
 
 
@@ -137,7 +139,7 @@ def test_report_excel_matches_the_screen(world):
     assert len(rows) == 1 + len(shown["rows"]) + 1
     assert rows[-1][-1] == shown["total"][-1]
     full = openpyxl.load_workbook(io.BytesIO(world.get("/api/reports/full.xlsx").content))
-    assert len(full.sheetnames) == 26
+    assert len(full.sheetnames) == 30
 
 
 def test_backup_has_every_table_and_row(world):
@@ -210,13 +212,13 @@ def test_paise_add_up(client):
 # ---------- awkward input ----------
 
 @pytest.mark.parametrize("body", [
-    {"date": "2026-02-30", "category": "Diesel", "amount": 1},
+    {"date": "2026-02-30", "category": "Diesel", "qty": 1, "amount": 1},
     {"date": "2026-12-01", "category": "Sweets", "amount": 1},
-    {"date": "2026-12-01", "category": "Diesel", "amount": "abc"},
-    {"date": "2026-12-01", "category": "Diesel", "amount": "Infinity"},
-    {"date": "2026-12-01", "category": "Diesel", "amount": "NaN"},
+    {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": "abc"},
+    {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": "Infinity"},
+    {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": "NaN"},
     {"date": "2026-12-01", "category": "Diesel", "amount": 1, "qty": -3},
-    {"category": "Diesel", "amount": 1},
+    {"category": "Diesel", "qty": 1, "amount": 1},
 ])
 def test_bad_expense_is_refused(client, body):
     assert client.post("/api/expenses", json=body).status_code == 422

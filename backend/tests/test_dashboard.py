@@ -59,7 +59,7 @@ def test_work_to_do_spending_and_driver_away_on_a_trip(client):
     driver = add(client, "drivers", name="A")
     add(client, "trips", direction="Departure", guest_name="G", date=TODAY, driver_id=driver["id"])
     spend(client, 100)
-    spend(client, 40, category="Petrol")
+    spend(client, 40, category="Petrol", qty=1)
     data = dashboard(client)
     work = {w["label"]: w for w in data["work"]}
     assert work["Today's departures"]["count"] == 1 and work["Today's departures"]["page"] == "departures"

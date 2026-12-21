@@ -23,7 +23,7 @@ def open_add(app, page_name, button):
 # (screen, add button, {field: value}, text in the new row, field to change, new value)
 SCREENS = [
     ("departures", "+ Add departure", {"Guest name": "Dep Guest"}, "Dep Guest", "Remarks", "changed"),
-    ("expenses", "+ Add expense", {"Date": "2026-12-01", "Amount ₹": "75", "Paid to": "Anand"}, "Anand",
+    ("expenses", "+ Add expense", {"Date": "2026-12-01", "Quantity (L)": "1", "Amount ₹": "75", "Paid to": "Anand"}, "Anand",
      "Remarks", "changed"),
     ("money/pos", "+ Add PO without lines", {"Date": "2026-12-01", "Amount ₹": "500", "Note": "Cash"}, "Cash",
      "PO no.", "changed"),
@@ -120,11 +120,12 @@ def test_report_downloads_and_print(app):
 
 def test_make_po_then_delete_it(app):
     app.add("money-entries", date="2026-12-01", kind="Advance", amount=1000)
-    app.add("expenses", date="2026-12-01", category="Diesel", amount=250, paid_to="Anand")
+    app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=250, paid_to="Anand")
     app.go("expenses")
     app.page.get_by_label("Select row").check()
     app.page.get_by_role("button", name=re.compile("Create PO request")).click()
     app.page.get_by_role("button", name="Create PO request", exact=True).click()
+    expect(app.page.locator("dialog.modal")).to_have_count(0)  # the window's own rows match "Anand" too
     expect(app.row("Anand")).to_contain_text("PO-001")
     app.go("money")
     expect(app.page.locator(".card").first).to_contain_text("₹750")
@@ -263,8 +264,8 @@ def test_two_people_see_each_others_changes(app, browser, server):
 
 def test_billed_expense_can_be_edited_and_deleted_with_history(app):
     app.add("money-entries", date="2026-12-01", kind="Advance", amount=1000)
-    a = app.add("expenses", date="2026-12-01", category="Diesel", amount=100, paid_to="Anand")
-    b = app.add("expenses", date="2026-12-01", category="Diesel", amount=50, paid_to="Sham")
+    a = app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=100, paid_to="Anand")
+    b = app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=50, paid_to="Sham")
     assert app.page.request.post(f"{app.url}/api/money/make-po",
                                  data={"expense_ids": [a["id"], b["id"]], "po_no": "PO-5"}).ok
     app.go("expenses")
@@ -298,7 +299,7 @@ def test_history_button_shows_the_edits_of_that_entry(app):
 
 
 def test_po_breakdown_and_bill_photo(app, tmp_path):
-    line = app.add("expenses", date="2026-12-01", category="Diesel", amount=500, paid_to="Pump")
+    line = app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=500, paid_to="Pump")
     app.add("expenses", date="2026-12-02", category="Repair & Maint", amount=40)
     other = app.get("expenses")[1]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [line["id"], other["id"]], "po_no": "P7"})
@@ -332,7 +333,7 @@ def test_po_breakdown_and_bill_photo(app, tmp_path):
 def test_expense_filters_and_grouped_print(app):
     app.add("expenses", date="2026-12-01", category="Diesel", amount=500, paid_to="Pump", qty=5)
     app.add("expenses", date="2026-12-02", category="Repair & Maint", amount=40, paid_to="Gate")
-    app.add("expenses", date="2026-12-03", category="Diesel", amount=700, paid_to="Depot")
+    app.add("expenses", date="2026-12-03", category="Diesel", qty=1, amount=700, paid_to="Depot")
     first = app.get("expenses")[0]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [first["id"]], "po_no": "P7"})
     app.go("expenses")
@@ -365,6 +366,7 @@ def test_vehicle_register_given_and_returned(app):
     app.page.get_by_role("button", name="+ Add register entry").click()
     app.field("Name").fill("Sumedha")
     app.choose("Vehicle", "MH20FE2968")
+    app.page.get_by_label("Don't track fuel for this vehicle (hired or personal)").check()  # its first trip asks the set-up
     app.page.get_by_role("button", name="Save").click()
     expect(app.row("Sumedha")).to_contain_text("Not returned")
     app.row("Sumedha").get_by_role("button", name="Edit").click()
@@ -518,13 +520,13 @@ def test_month_record_marks_and_closes_paid_days(app):
 
 def test_po_summary_count_quantity_and_rate(app):
     ids = [app.add("expenses", date="2026-12-01", category=c, amount=a, **extra)["id"] for c, a, extra in (
-        ("CNG", 1000, {"qty": 9.2}), ("CNG", 500, {}), ("Repair & Maint", 450, {}), ("Repair & Maint", 200, {}))]
+        ("CNG", 1000, {"qty": 9.2}), ("CNG", 500, {"qty": 4.6}), ("Repair & Maint", 450, {}), ("Repair & Maint", 200, {}))]
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids})
     po = next(e for e in app.get("money-entries") if e["kind"] == "PO")
     app.go(f"po/{po['id']}")
     rows = app.page.locator(".by-category tbody tr")
-    expect(rows.filter(has_text="CNG")).to_contain_text("9.2 kg")
-    expect(rows.filter(has_text="CNG")).to_contain_text("₹108.7 per kg (1 without quantity)")
+    expect(rows.filter(has_text="CNG")).to_contain_text("13.8 kg")  # a fuel bill always has its quantity now
+    expect(rows.filter(has_text="CNG")).to_contain_text("₹108.7 per kg")
     expect(rows.filter(has_text="Repair & Maint")).to_contain_text("₹325 average")
 
 
@@ -558,6 +560,7 @@ def test_menu_hides_and_dates_are_typed_day_first(app):
 
     app.page.get_by_role("button", name="+ Add expense").click()
     app.field("Date").fill("31-02-2026")  # no such day
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("5")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog")).to_have_count(1)

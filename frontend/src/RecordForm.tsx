@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import { api, Row } from './api'
+import { api, Row, showDate } from './api'
 import { Contact, nameOf, namesIn, phoneOf, phonesOf } from './contacts'
 import DateBox from './DateBox'
 import { hourBefore } from './demos'
@@ -7,6 +7,8 @@ import Modal from './Modal'
 import TimeBox from './TimeBox'
 import { Field, SCREENS, Screen } from './screens'
 import VehiclePicker from './VehiclePicker'
+
+const FUEL = ['Diesel', 'Petrol', 'CNG'] // headers that can have "Tank filled to full"
 
 interface Props {
   screen: Screen
@@ -44,11 +46,101 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const [contacts, setContacts] = useState<Contact[]>([])
   const [departments, setDepartments] = useState<Row[]>([])
   const auto = useRef<Record<string, string>>({})
+  // Vehicle Register: a new trip starts at the vehicle's last closing km and the fuel the app expects in the tank;
+  // an edited trip needs the litres refuelled on it, for the comparison.
+  const [lastKm, setLastKm] = useState('')
+  const [lastFuel, setLastFuel] = useState('')
+  const [refuels, setRefuels] = useState(0)
+  const [fuelInfo, setFuelInfo] = useState<{ setup_needed: boolean; expected_kmpl: number | null } | null>(null)
+  const pickedVehicle = screen.endpoint === 'vehicle-register' ? String(values.vehicle_id ?? '') : ''
+  useEffect(() => {
+    if (!pickedVehicle) { setLastFuel(''); setFuelInfo(null); return setLastKm('') }
+    let latest = true
+    api<{ last_km: number | null; open: boolean; last_fuel: number | null; fuel_date: string | null; fuel_estimate: number | null
+      setup_needed: boolean; expected_kmpl: number | null; refuels: number }>(
+      `fuel/last-km?vehicle_id=${pickedVehicle}${row ? `&trip_id=${row.id}` : ''}`).then((r) => {
+      if (!latest) return
+      setFuelInfo({ setup_needed: r.setup_needed, expected_kmpl: r.expected_kmpl })
+      setRefuels(r.refuels)
+      if (row) return
+      setLastFuel(r.last_fuel === null ? '' : `Last closing fuel: ${r.last_fuel.toLocaleString('en-IN')} L on ${showDate(r.fuel_date)}`
+        + (r.fuel_estimate !== null && r.fuel_estimate !== r.last_fuel ? `, with the bills since: about ${r.fuel_estimate.toLocaleString('en-IN')} L.` : '.'))
+      setLastKm(r.open ? 'The last trip of this vehicle has no closing km yet. Fill it there first, or type the opening km.' : '')
+      setValues((old) => {
+        const next = { ...old }
+        // only an empty box, or one this form filled in itself
+        const free = (name: string) => old[name] === '' || old[name] === null || String(old[name]) === auto.current[name]
+        if (free('opening_km')) { next.opening_km = r.last_km === null ? '' : String(r.last_km); auto.current.opening_km = next.opening_km }
+        if ('opening_fuel' in old && free('opening_fuel')) {
+          next.opening_fuel = r.fuel_estimate === null ? '' : String(r.fuel_estimate)
+          auto.current.opening_fuel = next.opening_fuel
+        }
+        return next
+      })
+    }).catch(() => { /* typing the readings still works */ })
+    return () => { latest = false }
+  }, [pickedVehicle])
   useEffect(() => {
     if (screen.contacts) api<Contact[]>('contacts').then(setContacts).catch(() => { /* the form works without it */ })
     if (screen.fields.some((f) => f.name === 'department')) api<Row[]>('departments').then(setDepartments).catch(() => { /* the saved value still shows */ })
   }, [screen])
 
+  // Expenses: the trips of the chosen vehicle on that date and the day before, for the Trip box.
+  const hasTrip = screen.fields.some((f) => f.type === 'trip')
+  const [trips, setTrips] = useState<{ id: number; label: string }[]>([])
+  const listedNo = hasTrip ? allVehicles.find((v) => plain(v.vehicle_no) === plain(values.vehicle_no)) : undefined
+  const fuelBill = FUEL.includes(String(values.category))
+  // A fuel bill of a vehicle whose fuel is tracked must say whether it was filled during a trip.
+  const mustSayTrip = Boolean(fuelBill && listedNo?.fuel_start_date && values.date && values.date >= listedNo.fuel_start_date)
+  useEffect(() => {
+    if (!hasTrip || !listedNo || !values.date) {
+      setTrips([])
+      if (hasTrip && values.trip_id && values.trip_id !== 'none') setValues((old) => ({ ...old, trip_id: '' }))
+      return
+    }
+    let latest = true
+    api<{ id: number; label: string }[]>(`fuel/trips?vehicle_no=${encodeURIComponent(String(listedNo.vehicle_no))}&date=${values.date}`)
+      .then((found) => {
+        if (!latest) return
+        setTrips(found)
+        // a new expense with only one trip then: that trip, unless something was chosen already
+        setValues((old) => {
+          const chosen = String(old.trip_id ?? '')
+          if (chosen && chosen !== 'none' && !found.some((t) => String(t.id) === chosen)) return { ...old, trip_id: '' } // another vehicle or day
+          return !row && chosen === '' && found.length === 1 ? { ...old, trip_id: String(found[0].id) } : old
+        })
+      })
+      .catch(() => { /* the box stays empty */ })
+    return () => { latest = false }
+  }, [hasTrip, listedNo?.vehicle_no, values.date])
+
+  // The fuel left after a trip is asked only for a vehicle whose fuel is tracked (from its fuel start date).
+  const chosenVehicle = screen.endpoint === 'vehicle-register' ? allVehicles.find((v) => String(v.id) === String(values.vehicle_id)) : undefined
+  const fuelTracked = Boolean(chosenVehicle?.fuel_start_date && !chosenVehicle?.no_fuel_tracking && values.date
+    && values.date >= chosenVehicle.fuel_start_date)
+  // A trip (new or edited) of a vehicle with no fuel set-up asks for it here; it is saved to the Vehicle Master with the trip.
+  const setupNeeded = Boolean(chosenVehicle && fuelInfo?.setup_needed)
+  const [setup, setSetup] = useState({ tank: '', expected: '', skip: false })
+  const askFuel = fuelTracked || (setupNeeded && !setup.skip)
+  const tank = (chosenVehicle?.tank_litres as number | undefined) ?? (setupNeeded && setup.tank ? Number(setup.tank) : undefined)
+  const expectedKmpl = setupNeeded ? Number(setup.expected) || null : (chosenVehicle?.expected_kmpl as number | null) ?? fuelInfo?.expected_kmpl ?? null
+  const filledIn = (v: unknown) => v !== '' && v !== null && v !== undefined
+  const back = filledIn(values.closing_km) || filledIn(values.time_in)
+  // Used against expected, as soon as the closing readings are typed.
+  const comparison = askFuel && [values.opening_km, values.closing_km, values.opening_fuel, values.closing_fuel].every(filledIn)
+    && Number(values.closing_km) >= Number(values.opening_km) ? (() => {
+      const run = Math.round((Number(values.closing_km) - Number(values.opening_km)) * 10) / 10
+      const used = Math.round((Number(values.opening_fuel) + refuels - Number(values.closing_fuel)) * 100) / 100
+      const expected = expectedKmpl ? Math.round((run / expectedKmpl) * 100) / 100 : null
+      const diff = expected === null ? null : Math.round((used - expected) * 100) / 100
+      const pct = expected ? Math.round((100 * (diff as number)) / expected) : null
+      return { run, used, expected, diff, pct, over: expected !== null && used > expected * 1.15 }
+    })() : null
+  const comparisonText = comparison && `${comparison.run} km · used ${comparison.used} L (opening ${values.opening_fuel}`
+    + `${refuels ? ` + refuels ${refuels}` : ''} − closing ${values.closing_fuel})`
+    + (comparison.expected === null ? ' · no expected average set'
+      : ` · expected ${comparison.expected} L (${expectedKmpl} km/L) · ${(comparison.diff as number) >= 0 ? '+' : ''}${comparison.diff} L`
+        + ` (${(comparison.pct as number) >= 0 ? '+' : ''}${comparison.pct}%)`)
   const usualDriver = (vehicleId: unknown) => allVehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
 
   const unitOf = (name: unknown) => categories.find((c) => c.name === name)?.unit ?? ''
@@ -67,6 +159,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       }
       // A quantity belongs to fuel and the like; it must not stay behind under another category.
       if (name === 'category' && !unitOf(value)) next.qty = ''
+      if (name === 'category' && 'full_tank' in next && !FUEL.includes(String(value))) next.full_tank = false
       // Where there is a Type box (Vehicle Register), it and the vehicle list agree.
       if ('vehicle_id' in next) {
         const wheelsOf = (id: unknown) => allVehicles.find((v) => String(v.id) === String(id))?.wheels
@@ -112,6 +205,12 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
 
   async function save(event: FormEvent) {
     event.preventDefault()
+    if (mustSayTrip && values.trip_id === 'none' && !window.confirm(
+      `This fuel bill of ${listedNo?.vehicle_no} is not linked to a trip.\n`
+      + 'Its fuel will count at the start of the day, before that day\'s trips.\n\nSave it anyway?')) return
+    if (screen.endpoint === 'vehicle-register' && comparison && filledIn(values.time_in) && !row?.time_in
+      && !window.confirm(`Fuel on this trip: ${comparisonText}.${comparison.over ? '\nThat is more than 15% over the expected fuel.' : ''}`
+        + '\n\nSave and mark the vehicle returned?')) return
     setSaving(true)
     setError('')
     // Start from the saved row, so a value that is not on this form is not erased.
@@ -120,7 +219,8 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       let v = values[f.name]
       // a number typed with other spacing is the registered one: "MH 12 AB 1234" -> MH12AB1234
       if (f.type === 'vehicleno' && v) v = allVehicles.find((x) => plain(x.vehicle_no) === plain(v))?.vehicle_no ?? v
-      if (f.type === 'bool') body[f.name] = Boolean(v)
+      if (f.type === 'trip') body[f.name] = v && v !== 'none' && listedNo ? Number(v) : null
+      else if (f.type === 'bool') body[f.name] = Boolean(v)
       else if (v === '' || v === null) {
         // Empty optional values are sent as null; empty text stays text.
         body[f.name] = ['date', 'time', 'number', 'vehicle', 'driver'].includes(f.type ?? '') ? null : ''
@@ -128,7 +228,11 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       } else body[f.name] = ['number', 'vehicle', 'driver'].includes(f.type ?? '') ? Number(v) : v
     }
     try {
-      const saved = await api<Row>(row ? `${screen.endpoint}/${row.id}?rev=${row.rev}` : screen.endpoint, row ? 'PUT' : 'POST', body)
+      if (!askFuel && screen.endpoint === 'vehicle-register') { body.opening_fuel = null; body.closing_fuel = null }
+      const saved = setupNeeded
+        ? await api<Row>('fuel/register-with-setup', 'POST', { trip: body, trip_id: row?.id ?? null, rev: row?.rev ?? null,
+          setup: setup.skip ? { no_fuel_tracking: true } : { tank_litres: Number(setup.tank), expected_kmpl: Number(setup.expected) } })
+        : await api<Row>(row ? `${screen.endpoint}/${row.id}?rev=${row.rev}` : screen.endpoint, row ? 'PUT' : 'POST', body)
       onSaved(saved)
     } catch (e) {
       const message = (e as Error).message
@@ -147,6 +251,17 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       return (
         <select value={value ?? ''} onChange={(e) => set(f.name, e.target.value)}>
           {categories.filter((c) => c.active || c.name === value).map((c) => <option key={c.id}>{c.name}</option>)}
+        </select>
+      )
+    }
+    if (f.type === 'trip') {
+      const known = trips.some((t) => String(t.id) === String(value))
+      return (
+        <select value={value ?? ''} required={mustSayTrip} onChange={(e) => set(f.name, e.target.value)}>
+          <option value="">{mustSayTrip ? 'Pick a trip, or "Not during a trip"' : '—'}</option>
+          {trips.map((t) => <option key={t.id} value={String(t.id)}>{t.label}</option>)}
+          {value && value !== 'none' && !known && <option value={String(value)}>Trip no. {String(value)}</option>}
+          <option value="none">Not during a trip (filled before or between trips)</option>
         </select>
       )
     }
@@ -206,7 +321,9 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
           type={f.type ?? 'text'}
           step={f.type === 'number' ? 'any' : undefined}
           min={f.type === 'number' ? 0 : undefined}
-          required={f.required}
+          max={['opening_fuel', 'closing_fuel'].includes(f.name) && tank ? tank : undefined}
+          required={f.required || (f.name === 'qty' && FUEL.includes(String(values.category))) || f.name === 'opening_fuel'
+            || (f.name === 'closing_fuel' && back)}
           value={value ?? ''}
           list={listed ? `list-${f.name}` : undefined}
           onChange={(e) => set(f.name, e.target.value)}
@@ -225,12 +342,22 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       <form onSubmit={save}>
         {note && <p className="notice">{note}</p>}
         <div className="form-grid">
-          {screen.fields.filter((f) => (screen.endpoint !== 'expenses' || f.name !== 'qty' || unitOf(values.category))
+          {screen.fields.filter((f) => f.form !== false && (screen.endpoint !== 'expenses' || f.name !== 'qty' || unitOf(values.category))
+            && (f.name !== 'full_tank' || FUEL.includes(String(values.category)))
+            && (!['opening_fuel', 'closing_fuel'].includes(f.name) || askFuel)
+            && (f.type !== 'trip' || Boolean(listedNo))
             && (screen.endpoint !== 'vehicle-register' || f.name !== 'driver_id' || values.wheels === '4W')).map((f) => (
             <label key={f.name} className={f.type === 'bool' ? 'check' : ''}>
-              <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}{f.required && ' *'}</span>
+              <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}
+                {(f.required || f.name === 'opening_fuel' || (f.name === 'closing_fuel' && back)
+                  || (f.name === 'qty' && FUEL.includes(String(values.category)))) && ' *'}</span>
               {input(f)}
               {f.hint && <small className="muted">{f.hint}</small>}
+              {f.name === 'opening_km' && lastKm && <small className="bad">{lastKm}</small>}
+              {f.name === 'opening_fuel' && (
+                <small className="muted">{lastFuel} {tank ? `On a ${tank} L tank, ½ ≈ ${tank / 2} L.` : ''}</small>
+              )}
+              {f.name === 'closing_fuel' && refuels > 0 && <small className="muted">Refuelled on this trip: {refuels} L.</small>}
               {f.name === 'bill_date' && values.bill_date && values.date && values.bill_date > values.date && (
                 <small className="bad">The bill date is later than the expense date. Check both.</small>
               )}
@@ -241,6 +368,28 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
             </label>
           ))}
         </div>
+        {setupNeeded && (
+          <fieldset className="fuel-setup">
+            <legend>Set up fuel tracking for {String(chosenVehicle?.vehicle_no)} (asked only once)</legend>
+            <label className="check"><span>Don't track fuel for this vehicle (hired or personal)</span>
+              <input type="checkbox" checked={setup.skip} onChange={(e) => setSetup({ ...setup, skip: e.target.checked })} /></label>
+            {!setup.skip && (
+              <div className="form-grid">
+                <label><span>Tank size (L) *</span>
+                  <input type="number" step="any" min="0" required value={setup.tank} onChange={(e) => setSetup({ ...setup, tank: e.target.value })} /></label>
+                <label><span>Expected average (km/L) *</span>
+                  <input type="number" step="any" min="0" required value={setup.expected} onChange={(e) => setSetup({ ...setup, expected: e.target.value })} />
+                  <small className="muted">What this vehicle should normally give, e.g. 45 for a bike, 12 for a car.</small></label>
+                <p className="muted">The opening fuel of this trip is its starting fuel, from {showDate(values.date)}. Saved to the Vehicle Master with this trip.</p>
+              </div>
+            )}
+          </fieldset>
+        )}
+        {comparison && (
+          <p className={`fuel-compare ${comparison.over ? 'bad' : ''}`}>
+            <b>Fuel on this trip:</b> {comparisonText}{comparison.over ? ' — more than 15% over the expected fuel.' : ''}
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button type="button" onClick={close}>Cancel</button>

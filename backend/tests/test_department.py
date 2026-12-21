@@ -19,7 +19,7 @@ def test_department_is_optional_and_must_be_in_the_master(client):
     add(client, "departments", name="  ACCOUNTS   DEPTT ")
     assert master(client) == [("ACCOUNTS DEPTT", True)]
     assert spend(client, 20, department="accounts deptt")["department"] == "ACCOUNTS DEPTT"  # the master's spelling
-    bad = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 5, "department": "Kitchen"})
+    bad = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 5, "department": "Kitchen"})
     assert bad.status_code == 422 and "not in the Department Master" in bad.text
     assert client.post("/api/action-plan", json={"department": "Kitchen"}).status_code == 422
     assert add(client, "action-plan", department="Accounts Deptt")["department"] == "ACCOUNTS DEPTT"
@@ -52,9 +52,9 @@ def test_switched_off_department_stays_on_old_records_only(client):
 def test_import_adds_new_departments_to_the_master(client):
     add(client, "departments", name="STORE & PURCHASE")
     data = filled(Action_Plan=[{"Department": "Kitchen", "Strength": 2}],
-                  Expenses=[{"Date": "02-12-2026", "Header": "Diesel", "Amount": 50, "Department": "store & purchase"},
-                            {"Date": "02-12-2026", "Header": "Diesel", "Amount": 60, "Department": "Kitchen"},
-                            {"Date": "02-12-2026", "Header": "Diesel", "Amount": 70}])
+                  Expenses=[{"Date": "02-12-2026", "Header": "Diesel", "Quantity": 1, "Amount": 50, "Department": "store & purchase"},
+                            {"Date": "02-12-2026", "Header": "Diesel", "Quantity": 1, "Amount": 60, "Department": "Kitchen"},
+                            {"Date": "02-12-2026", "Header": "Diesel", "Quantity": 1, "Amount": 70}])
     result = send(client, data, save=True).json()
     assert result["saved"], result
     assert sorted(x["department"] for x in client.get("/api/expenses").json()) == ["", "Kitchen", "STORE & PURCHASE"]

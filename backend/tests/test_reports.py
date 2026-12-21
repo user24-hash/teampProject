@@ -14,7 +14,7 @@ def test_report_totals_agree(client):
     client.post("/api/money-entries", json={"date": "2026-12-01", "kind": "PO", "amount": 400})  # no lines
     client.post("/api/vehicles", json={"vehicle_no": "MH21AB1234"})
     expense(client, 100, vehicle_no="MH21AB1234", paid_to="Raju", qty=1)
-    line = expense(client, 200, day="2026-12-02", category="Petrol", vehicle_no="MH99ZZ0000", paid_to="raju ")
+    line = expense(client, 200, day="2026-12-02", category="Petrol", qty=1, vehicle_no="MH99ZZ0000", paid_to="raju ")
     expense(client, 50, day="2026-12-02", category="Parking")
     client.post("/api/money/make-po", json={"expense_ids": [line["id"]], "po_no": "P"})
 
@@ -32,7 +32,7 @@ def test_report_totals_agree(client):
 
 def test_every_report_works_empty_and_downloads(client):
     names = [r["name"] for r in client.get("/api/reports").json()]
-    assert len(names) == 16
+    assert len(names) == 17
     for name in names:
         assert client.get(f"/api/reports/{name}").status_code == 200
         assert client.get(f"/api/reports/{name}.xlsx").status_code == 200

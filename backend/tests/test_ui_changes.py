@@ -27,6 +27,7 @@ def test_expense_vehicle_list_follows_type_searches_and_registers(app):
     expect(app.field("Vehicle no.")).to_have_value(re.compile("^MH09ZZ9999"))  # chosen in the expense form
     assert any(v["vehicle_no"] == "MH09ZZ9999" for v in app.get("vehicles"))
 
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("150")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog")).to_have_count(0)
@@ -51,6 +52,7 @@ def test_dates_start_as_today_but_bill_date_stays_empty(app):
     app.page.get_by_role("button", name="+ Add expense").click()
     expect(app.field("Date")).to_have_value(today.strftime("%d-%m-%Y"))
     expect(app.field("Bill date")).to_have_value("")
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("90")
     app.field("Bill date").fill("01-12-2026")
     app.page.get_by_role("button", name="Save").click()
@@ -66,7 +68,7 @@ def test_dates_start_as_today_but_bill_date_stays_empty(app):
 
 
 def test_po_lines_can_be_edited_removed_and_deleted(app):
-    ids = [app.add("expenses", date="2026-12-01", category="Diesel", amount=a, paid_to=p, bill_date=b)["id"]
+    ids = [app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=a, paid_to=p, bill_date=b)["id"]
            for a, p, b in ((100, "Raju", "2026-11-29"), (200, "Anand", None), (300, "Kiran", None))]
     po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids}).json()
     app.go(f"po/{po['id']}")
@@ -95,7 +97,7 @@ def test_po_lines_can_be_edited_removed_and_deleted(app):
 
 def test_enter_on_a_focused_vehicle_box_keeps_the_vehicle(app):
     app.add("vehicles", wheels="4W", vehicle_no="MH01AA1111", model="Innova")
-    e = app.add("expenses", date="2026-12-01", category="Diesel", amount=50, vehicle_no="MH01AA1111")
+    e = app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=50, vehicle_no="MH01AA1111")
     app.go("expenses")
     app.row("MH01AA1111").get_by_role("button", name="Edit").click()
     box = app.field("Vehicle no.")
@@ -119,7 +121,7 @@ def test_a_vehicle_can_be_registered_with_the_keyboard_only(app):
 
 def test_an_old_number_with_spaces_is_the_registered_vehicle(app):
     app.add("vehicles", wheels="2W", vehicle_no="MH12AB1234", model="Activa")
-    app.add("expenses", date="2026-12-01", category="Diesel", amount=50, vehicle_no="MH 12 AB 1234", wheels="2W")
+    app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=50, vehicle_no="MH 12 AB 1234", wheels="2W")
     app.go("expenses")
     app.row("MH 12 AB 1234").get_by_role("button", name="Edit").click()
     expect(app.field("Vehicle no.")).to_have_value(re.compile("^MH12AB1234 Activa"))
@@ -190,7 +192,7 @@ def test_column_headings_sort_find_filter_and_name_the_action_column(app):
 
 def test_a_long_value_list_has_a_find_box(app):
     for i in range(10):
-        app.add("expenses", date="2026-12-01", category="Diesel", amount=10 + i, paid_to=f"Person {i}")
+        app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=10 + i, paid_to=f"Person {i}")
     app.go("expenses")
     panel = app.column_menu("Paid to")
     panel.get_by_label("Find in Paid to").fill("person 7")
@@ -200,7 +202,7 @@ def test_a_long_value_list_has_a_find_box(app):
 
 
 def test_po_view_headings_filter_the_lines(app):
-    ids = [app.add("expenses", date="2026-12-01", category="Diesel", amount=a, paid_to=p)["id"] for a, p in ((100, "Raju"), (200, "Anand"))]
+    ids = [app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=a, paid_to=p)["id"] for a, p in ((100, "Raju"), (200, "Anand"))]
     po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids}).json()
     app.go(f"po/{po['id']}")
     sheet = app.page.locator(".po-view")
@@ -212,8 +214,8 @@ def test_po_view_headings_filter_the_lines(app):
 
 def test_money_is_one_screen_with_expenses_advances_and_pos_tabs(app):
     app.add("money-entries", date="2026-12-01", kind="Advance", amount=1000)
-    first = app.add("expenses", date="2026-12-01", category="Diesel", amount=250, paid_to="Anand")
-    app.add("expenses", date="2026-12-02", category="Diesel", amount=100, paid_to="Raju")
+    first = app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=250, paid_to="Anand")
+    app.add("expenses", date="2026-12-02", category="Diesel", qty=1, amount=100, paid_to="Raju")
     app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [first["id"]], "po_no": "P7"})
     app.go("money")
     expect(app.page.locator("h1")).to_have_text("Money & Expenses")
@@ -250,7 +252,7 @@ def test_contacts_api_lists_names_with_phones_most_recent_last(app):
     app.add("drivers", name="RAM", phone="98765 43210")
     app.add("trips", guest_name="Ajay Aghoa", guest_phone="7823024236", direction="Arrival", date="2026-12-12")
     app.add("trips", guest_name="Ajay Aghoa", guest_phone="7823024236", direction="Arrival", date="2026-12-13")  # same: once
-    app.add("expenses", date="2026-12-12", category="Diesel", amount=10, paid_to="Pump", phone="")  # no phone: left out
+    app.add("expenses", date="2026-12-12", category="Diesel", qty=1, amount=10, paid_to="Pump", phone="")  # no phone: left out
     names = [(c["name"], c["phone"]) for c in app.get("contacts")]
     assert names == [("RAM", "98765 43210"), ("Ajay Aghoa", "7823024236")]
 
@@ -347,7 +349,7 @@ def test_phone_and_name_fill_each_other_but_never_overwrite_typed_values(app):
 
 
 def test_autofill_in_expenses_and_demo_forms(app):
-    app.add("expenses", date="2026-12-01", category="Diesel", amount=10, paid_to="Shree Pump", phone="9822000111")
+    app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=10, paid_to="Shree Pump", phone="9822000111")
     app.add("demo-sessions", date="2026-12-01", start_time="08:00", location="Old", team_person="Nikhil", team_phone="9730545447")
     app.go("expenses")
     with app.page.expect_response("**/api/contacts"):
@@ -382,7 +384,7 @@ def test_each_message_is_about_its_own_demo_only(app):
 
 def test_contacts_skip_numbers_that_are_too_short(app):
     app.add("drivers", name="RAM", phone="98765 43210")
-    app.add("expenses", date="2026-12-12", category="Diesel", amount=10, paid_to="RAM", phone="956565")  # newer, but a typo
+    app.add("expenses", date="2026-12-12", category="Diesel", qty=1, amount=10, paid_to="RAM", phone="956565")  # newer, but a typo
     assert [(c["name"], c["phone"]) for c in app.get("contacts")] == [("RAM", "98765 43210")]
 
 
@@ -449,11 +451,13 @@ def test_expense_vehicle_can_be_any_number_not_only_a_registered_one(app):
     app.page.get_by_role("button", name="+ Add expense").click()
     app.field("Vehicle no.").fill("mh21-3150")  # nowhere in the Vehicle Master: saved as typed, capitals
     expect(app.page.locator(".picker")).to_contain_text("is not in the Vehicle Master")
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("200")
     app.field("Amount ₹").press("Enter")  # Enter saves; it does not open the Register form
     expect(app.page.locator("dialog")).to_have_count(0)
     app.page.get_by_role("button", name="+ Add expense").click()
     app.field("Vehicle no.").fill("MH 12 AB 1234")  # other spacing of a registered one: it is that vehicle
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("50")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog")).to_have_count(0)
@@ -466,7 +470,7 @@ def test_expense_vehicle_can_be_any_number_not_only_a_registered_one(app):
 
 
 def test_po_view_adds_missing_lines_and_new_expenses(app):
-    ids = [app.add("expenses", date=d, category="Diesel", amount=a, paid_to=p)["id"] for d, a, p in (
+    ids = [app.add("expenses", date=d, category="Diesel", qty=1, amount=a, paid_to=p)["id"] for d, a, p in (
         ("2026-12-01", 100, "Raju"), ("2026-12-02", 200, "Anand"), ("2026-12-03", 300, "Kiran"))]
     po = app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": [ids[0]]}).json()
     app.go(f"po/{po['id']}")
@@ -488,6 +492,7 @@ def test_po_view_adds_missing_lines_and_new_expenses(app):
     expect(sheet.locator("tr", has_text="Anand")).to_be_visible()
 
     sheet.get_by_role("button", name="+ New expense").click()
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("45")
     app.field("Paid to").fill("Gate")
     app.page.get_by_role("button", name="Save").click()
@@ -515,6 +520,7 @@ def test_department_master_screen_feeds_the_expense_dropdown_and_renames(app):
         app.page.get_by_role("button", name="+ Add expense").click()
     box = app.field("Department")
     expect(box.locator("option")).to_have_text(["—", "ACCOUNTS DEPTT"])  # a switched-off one is not offered
+    app.field("Quantity (L)").fill("1")  # a fuel bill (Diesel is the first header) needs its litres
     app.field("Amount ₹").fill("40")
     box.select_option("ACCOUNTS DEPTT")
     app.page.get_by_role("button", name="Save").click()
@@ -541,3 +547,48 @@ def test_po_view_totals_by_department(app):
     expect(rows.nth(1)).to_contain_text("Food1₹500")
     expect(rows.nth(2)).to_contain_text("(not entered)1₹30")
     expect(app.page.locator(".by-department tfoot")).to_contain_text("Total4₹1,730")
+
+
+def test_po_request_window_filters_and_select_all_takes_only_the_lines_shown(app):
+    for day, cat, amount, no, who in (("2026-12-01", "Diesel", 100, "MH1", "Raju"), ("2026-12-05", "Diesel", 200, "MH2", "Raju"),
+                                      ("2026-12-03", "Petrol", 50, "MH1", "Raju"), ("2026-12-09", "Parking", 30, "", "Sable")):
+        app.add("expenses", date=day, category=cat, amount=amount, vehicle_no=no, paid_to=who)
+    app.go("expenses")
+    app.page.get_by_role("button", name=re.compile("^Create PO request")).click()
+    dialog = app.page.locator("dialog.modal")
+    rows = dialog.locator(".po-lines tbody tr")
+    expect(rows).to_have_count(4)
+    dialog.locator("thead").get_by_role("button", name=re.compile("^Header: sort and filter")).click()
+    app.page.get_by_role("dialog", name=re.compile("^Header: sort and filter")).get_by_role("option", name="Diesel", exact=True).click()
+    expect(rows).to_have_count(2)
+    dialog.get_by_label("Select all (2)").check()
+    expect(dialog).to_contain_text("2 of 4 selected · ₹300")
+    dialog.get_by_role("button", name="Clear filters").click()
+    expect(rows).to_have_count(4)
+    expect(dialog).to_contain_text("2 of 4 selected · ₹300")  # ticks stay when the filter changes
+    dialog.get_by_placeholder("Search…").fill("sable")
+    expect(rows).to_have_count(1)
+    expect(dialog).to_contain_text("(2 hidden by the filter)")
+    dialog.get_by_role("button", name="Create PO request").click()
+    expect(app.page.locator("dialog.modal")).to_have_count(0)
+    po = next(e for e in app.get("money-entries") if e["kind"] == "PO")
+    assert sorted(x["amount"] for x in app.get("expenses") if x["po_id"] == po["id"]) == [100, 200]
+
+
+def test_po_view_numbers_lines_across_headers(app):
+    ids = [app.add("expenses", date=day, category=cat, amount=amount, vehicle_no=no)["id"] for day, cat, amount, no in (
+        ("2026-12-03", "Petrol", 50, "MH1"), ("2026-12-05", "Diesel", 200, "MH2"), ("2026-12-01", "Diesel", 100, "MH1"))]
+    app.page.request.post(f"{app.url}/api/money/make-po", data={"expense_ids": ids})
+    po = next(e for e in app.get("money-entries") if e["kind"] == "PO")
+    app.go(f"po/{po['id']}")
+    lines = app.page.locator("table.grouped tbody tr:has(td[data-label='Sr. No.'])")
+    expect(lines).to_have_count(3)
+    expect(app.page.locator("table.grouped thead th").first).to_have_text("Sr. No.")
+    for i, (sr, text) in enumerate((("1", "01-12-2026"), ("2", "05-12-2026"), ("3", "03-12-2026"))):  # Diesel by date, then Petrol
+        expect(lines.nth(i).locator("td").first).to_have_text(sr)
+        expect(lines.nth(i)).to_contain_text(text)
+    app.page.locator("thead").get_by_role("button", name=re.compile("^Vehicle: sort and filter")).first.click()
+    app.page.get_by_role("dialog", name=re.compile("^Vehicle: sort and filter")).get_by_role("option", name="MH1", exact=True).click()
+    expect(lines).to_have_count(2)
+    expect(lines.nth(0).locator("td").first).to_have_text("1")
+    expect(lines.nth(1).locator("td").first).to_have_text("2")  # numbers follow what is shown

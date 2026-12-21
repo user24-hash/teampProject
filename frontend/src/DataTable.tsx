@@ -9,6 +9,7 @@ import { demoWarnings } from './demos'
 import EntryHistory from './EntryHistory'
 import GroupedExpenses from './GroupedExpenses'
 import MakePO from './MakePO'
+import TripExpenses from './TripExpenses'
 import MessageDialog, { DemoMessages } from './MessageDialog'
 import Modal from './Modal'
 import RecordForm from './RecordForm'
@@ -23,6 +24,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
   const isTrip = screen.endpoint === 'trips'
   const isExpense = screen.endpoint === 'expenses'
   const isDemo = screen.endpoint === 'demo-sessions'
+  const isRegister = screen.endpoint === 'vehicle-register'
   const hasStatus = isTrip || isDemo
   const [rows, setRows] = useState<Row[]>([])
   const [vehicles, setVehicles] = useState<Row[]>([])
@@ -40,6 +42,9 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
   // Every demo, guest trip and attendance mark, whatever the search shows: for the warnings and the message.
   const [bookings, setBookings] = useState<{ demos: Row[]; marks: Row[] }>({ demos: [], marks: [] })
   const [historyOf, setHistoryOf] = useState<number | null>(null)
+  // trip id -> {litres, rupees, count, label}: the expenses linked to each Vehicle Register trip
+  const [tripTotals, setTripTotals] = useState<Record<string, Row>>({})
+  const [tripOpen, setTripOpen] = useState<{ trip: Row; start: 'add' | 'list' } | null>(null)
   const [ownView, setOwnView] = useState<'expenses' | 'advances'>('expenses')
   const view = forcedView ?? ownView
   const setView = onView ?? setOwnView
@@ -68,7 +73,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
     // Replies can arrive out of order; only the newest request may update the screen.
     const request = ++latest.current
     try {
-      const [list, v, d, e, every, money, photos, booked, kinds, whole] = await Promise.all([
+      const [list, v, d, e, every, money, photos, booked, kinds, whole, totals] = await Promise.all([
         api<Row[]>(`${screen.endpoint}?${query}`),
         api<Row[]>('vehicles'),
         api<Row[]>('drivers'),
@@ -79,6 +84,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
         isDemo ? Promise.all(['demo-sessions', 'attendance'].map((name) => api<Row[]>(name))) : Promise.resolve([[], []] as Row[][]),
         isExpense ? api<Row[]>('expense-categories') : Promise.resolve([] as Row[]),
         isExpense ? Promise.resolve([] as Row[]) : api<Row[]>(`${screen.endpoint}?${new URLSearchParams(screen.fixed)}`),
+        isExpense || isRegister ? api<Record<string, Row>>('fuel/trip-totals') : Promise.resolve({} as Record<string, Row>),
       ])
       if (request !== latest.current) return
       setRows(list)
@@ -90,6 +96,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
       setBills(photos)
       setCategories(kinds)
       setAllRows(whole)
+      setTripTotals(totals)
       setBookings({ demos: booked[0], marks: booked[1] })
       // Ticks follow the saved data: amounts are refreshed and deleted lines drop out.
       if (isExpense) setPicked((old) => new Map(every.filter((r) => old.has(r.id)).map((r) => [r.id, r.amount])))
@@ -97,7 +104,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
     } catch (err) {
       if (request === latest.current) setError((err as Error).message)
     }
-  }, [screen.endpoint, query, isExpense, isDemo])
+  }, [screen.endpoint, query, isExpense, isDemo, isRegister])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { setShown(100) }, [query, sort])
@@ -113,6 +120,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
     const v = row[f.name]
     if (f.type === 'vehicle') return vehicles.find((x) => x.id === v)?.vehicle_no ?? ''
     if (f.type === 'driver') return drivers.find((x) => x.id === v)?.name ?? ''
+    if (f.type === 'trip') return v ? tripTotals[String(v)]?.label ?? 'a trip' : ''
     if (f.type === 'date') return showDate(v)
     if (f.type === 'time') return showTime(v)
     if (f.type === 'bool') return v ? 'Yes' : 'No'
@@ -299,6 +307,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                   </span>
                 </th>
               ))}
+              {isRegister && <><th className="num">Fuel filled (L)</th><th className="num">Expenses ₹</th><th className="num">Used / expected (L)</th></>}
               {isExpense && (
                 <th>
                   <span className="headcell">PO
@@ -339,6 +348,22 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                     </td>
                   ))}
                   {isExpense && <td data-label="PO">{billed ? poName(row) : <span className="muted">Not billed</span>}</td>}
+                  {isRegister && (['litres', 'rupees'] as const).map((k) => (
+                    <td key={k} data-label={k === 'litres' ? 'Fuel filled (L)' : 'Expenses ₹'} className="num">
+                      {tripTotals[row.id]?.count ? (
+                        <button className="link" title="Show the expenses of this trip" onClick={() => setTripOpen({ trip: row, start: 'list' })}>
+                          {Number(tripTotals[row.id][k]).toLocaleString('en-IN')}
+                        </button>
+                      ) : ''}
+                    </td>
+                  ))}
+                  {isRegister && (
+                    <td data-label="Used / expected (L)" className={`num ${tripTotals[row.id]?.over ? 'bad' : ''}`}
+                      title={tripTotals[row.id]?.over ? 'More than 15% over the expected fuel' : undefined}>
+                      {tripTotals[row.id]?.actual != null
+                        ? `${tripTotals[row.id].actual}${tripTotals[row.id].expected != null ? ` / ${tripTotals[row.id].expected}` : ''}` : ''}
+                    </td>
+                  )}
                   <td className="row-actions">
                     {isTrip && <button onClick={() => setMessage(row)}>Message</button>}
                     {isDemo && (
@@ -348,6 +373,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                       <button onClick={() => setBillsOf(row)}>Bills{bills.some((b) => b.expense_id === row.id) ? ` (${bills.filter((b) => b.expense_id === row.id).length})` : ''}</button>
                     )}
                     {row.kind === 'PO' && <button onClick={() => { window.location.hash = `#/po/${row.id}` }}>View</button>}
+                    {isRegister && <button onClick={() => setTripOpen({ trip: row, start: 'add' })}>+ Expense</button>}
                     <button onClick={() => setEditing(row)}>Edit</button>
                     <button onClick={() => setHistoryOf(row.id)}>History</button>
                     <button className="danger" onClick={() => remove(row)}>Delete</button>
@@ -355,7 +381,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                 </tr>
               )
             })}
-            {!rows.length && <tr><td colSpan={columns.length + 3} className="muted">Nothing here yet.</td></tr>}
+            {!rows.length && <tr><td colSpan={columns.length + 6} className="muted">Nothing here yet.</td></tr>}
           </tbody>
           {hasTotals && rows.length > 0 && (
             <tfoot>
@@ -367,6 +393,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                   </td>
                 ))}
                 {isExpense && <td></td>}
+                {isRegister && <><td></td><td></td><td></td></>}
                 <td></td>
               </tr>
             </tfoot>
@@ -392,6 +419,10 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
       {billsOf && (
         <BillsDialog expense={billsOf} bills={bills.filter((b) => b.expense_id === billsOf.id)}
           onChanged={refresh} onClose={() => setBillsOf(null)} />
+      )}
+      {tripOpen && (
+        <TripExpenses trip={tripOpen.trip} start={tripOpen.start} vehicles={vehicles} drivers={drivers}
+          onClose={() => { setTripOpen(null); refresh() }} />
       )}
       {historyOf !== null && <EntryHistory resource={screen.endpoint} id={historyOf} onClose={() => setHistoryOf(null)} />}
       {message && isDemo && (

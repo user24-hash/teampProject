@@ -1,4 +1,6 @@
 def expense(client, amount, day="2026-12-01", category="Diesel", **extra):
+    if category in ("Diesel", "Petrol", "CNG"):
+        extra.setdefault("qty", 1)  # a fuel bill has its litres
     return client.post("/api/expenses", json={"date": day, "category": category, "amount": amount, **extra}).json()
 
 
@@ -35,7 +37,7 @@ def test_editing_and_deleting_billed_lines_moves_the_po(client):
     client.post("/api/money/make-po", json={"expense_ids": [a["id"], b["id"]], "po_no": "PO-1"})
     po = lambda: client.get("/api/money-entries?kind=PO").json()
 
-    edit = {"date": "2026-12-01", "category": "Diesel", "amount": 130}
+    edit = {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 130}
     assert client.put(f"/api/expenses/{a['id']}", json=edit).status_code == 200
     assert po()[0]["amount"] == 380
     assert balance(client) == {"advance": 1000, "billed": 380, "unbilled": 0, "spent": 380, "balance": 620}

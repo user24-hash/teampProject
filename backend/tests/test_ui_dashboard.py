@@ -86,7 +86,7 @@ def test_marks_of_the_old_month_are_not_shown_while_loading(app):
 
 
 def test_things_to_check_opens_the_checks_report(app):
-    app.add("expenses", date="2026-12-01", category="Diesel", amount=10)  # fuel with no vehicle
+    app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=10)  # fuel with no vehicle
     app.go("summary")
     app.page.locator(".work").get_by_role("link", name="Check entries").click()
     expect(app.page.get_by_role("heading", name="Checks")).to_be_visible()  # waits for the screen to switch

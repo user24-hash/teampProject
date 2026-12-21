@@ -29,7 +29,7 @@ def good():
         Vehicles=[{"Type": "4w", "Vehicle no.": "mh21 bq-5859", "Driver": "LAKHAN"}],
         Advances_and_POs=[{"Date": dt.date(2026, 12, 1), "Type": "Advance", "Amount": 10000},
                           {"Date": "03-12-2026", "Type": "PO", "Amount": 700, "PO no.": "P-1"}],
-        Expenses=[{"Date": "02-12-2026", "Header": "diesel", "Amount": 500, "PO no.": "p-1",
+        Expenses=[{"Date": "02-12-2026", "Header": "diesel", "Quantity": 5, "Amount": 500, "PO no.": "p-1",
                    "Vehicle no.": "MH21 BQ 5859"},
                   {"Date": "02-12-2026", "Header": "Parking", "Amount": 200, "PO no.": "P-1"},
                   {"Date": "04-12-2026", "Header": "Other", "Amount": 300, "Collect from Store": "Yes"}],
@@ -91,12 +91,12 @@ def test_check_saves_nothing_and_import_saves_everything(client):
 
 
 @pytest.mark.parametrize("sheet, row, expected", [
-    ("Expenses", {"Date": "02-12-2026", "Header": "Diesel"}, "Expenses, row 2: Amount is required."),
+    ("Expenses", {"Date": "02-12-2026", "Header": "Diesel", "Quantity": 1}, "Expenses, row 2: Amount is required."),
     ("Expenses", {"Date": "02-12-2026", "Header": "Fuel", "Amount": 1}, "Header: 'Fuel' must be one of"),
-    ("Expenses", {"Date": "31-02-2026", "Header": "CNG", "Amount": 1}, "Date: '31-02-2026' is not a date"),
-    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Amount": "3,500"}, "Amount: '3,500' is not a number"),
-    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Amount": -5}, "Amount: Input should be greater"),
-    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Amount": 1, "PO no.": "X"}, "exactly one PO"),
+    ("Expenses", {"Date": "31-02-2026", "Header": "CNG", "Quantity": 1, "Amount": 1}, "Date: '31-02-2026' is not a date"),
+    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Quantity": 1, "Amount": "3,500"}, "Amount: '3,500' is not a number"),
+    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Quantity": 1, "Amount": -5}, "Amount: Input should be greater"),
+    ("Expenses", {"Date": "02-12-2026", "Header": "CNG", "Quantity": 1, "Amount": 1, "PO no.": "X"}, "exactly one PO"),
     ("Vehicles", {"Type": "4W", "Vehicle no.": "AB1", "Driver": "Nobody"}, "'Nobody' is not in the Drivers"),
     ("Arrivals", {"Guest name": "A", "Car": "ZZ9"}, "'ZZ9' is not in the Vehicles"),
     ("Arrivals", {"Guest name": "A", "Time": "25:00"}, "is not a time"),
@@ -125,7 +125,7 @@ def test_duplicates_headings_sheets_and_po_totals(client):
     assert any("Sheet 'Expense' is not part" in e for e in errors)
 
     short = dict(Advances_and_POs=[{"Date": "01-12-2026", "Type": "PO", "Amount": 100, "PO no.": "P"}],
-                 Expenses=[{"Date": "01-12-2026", "Header": "CNG", "Amount": 90, "PO no.": "P"}])
+                 Expenses=[{"Date": "01-12-2026", "Header": "CNG", "Quantity": 1, "Amount": 90, "PO no.": "P"}])
     assert "add up to 90.00" in send(client, filled(**short), save=True).json()["errors"][0]
     assert empty(client)
 

@@ -3,7 +3,7 @@ JPG = b"\xff\xd8\xff" + b"photo"
 
 
 def spend(client):
-    response = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 100})
+    response = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 100})
     assert response.status_code == 201, response.text
     return response.json()["id"]
 

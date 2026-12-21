@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useRef } from 'react'
 
 /** The browser's own <dialog>: it keeps the keyboard inside and blocks the page behind. */
-export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export default function Modal({ title, onClose, children, wide }:
+  { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -17,7 +18,7 @@ export default function Modal({ title, onClose, children }: { title: string; onC
   }, [])
 
   return (
-    <dialog ref={ref} className="modal" aria-label={title}
+    <dialog ref={ref} className={wide ? 'modal wide' : 'modal'} aria-label={title}
       // Escape arrives here when focus was lost, for example after the pressed button was disabled.
       onCancel={(e) => { e.preventDefault(); onClose() }}
       onKeyDown={(e) => {

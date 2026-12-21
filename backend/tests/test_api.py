@@ -7,7 +7,7 @@ SAMPLES = {
     "vehicles": {"wheels": "4W", "vehicle_no": "mh 21 ab 1234"},
     "drivers": {"name": "Test Driver"},
     "trips": {"direction": "Arrival", "guest_name": "Test Guest", "date": "2026-12-20", "time": "10:00"},
-    "expenses": {"date": "2026-12-01", "category": "Diesel", "amount": 100},
+    "expenses": {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 100},
     "money-entries": {"date": "2026-12-01", "kind": "Advance", "amount": 1000},
     "action-plan": {"department": "Food"},
     "stay-locations": {"name": "N5", "capacity": 4},
@@ -45,8 +45,8 @@ def test_vehicle_number_is_unique_and_used_records_stay(client):
 
 
 def test_search_filter_and_date_range(client):
-    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 1, "paid_to": "Anand"})
-    client.post("/api/expenses", json={"date": "2026-12-05", "category": "Petrol", "amount": 2, "paid_to": "Raju"})
+    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 1, "paid_to": "Anand"})
+    client.post("/api/expenses", json={"date": "2026-12-05", "category": "Petrol", "qty": 1, "amount": 2, "paid_to": "Raju"})
     assert len(client.get("/api/expenses?q=anand").json()) == 1
     assert len(client.get("/api/expenses?category=Petrol").json()) == 1
     assert len(client.get("/api/expenses?from=2026-12-02&to=2026-12-31").json()) == 1

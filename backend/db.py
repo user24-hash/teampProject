@@ -78,6 +78,19 @@ def init_db():
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN department VARCHAR NOT NULL DEFAULT ''")
         if "from_store" not in have:
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN from_store BOOLEAN NOT NULL DEFAULT 0")
+        if "full_tank" not in have:
+            connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN full_tank BOOLEAN NOT NULL DEFAULT 0")
+        if "trip_id" not in have:
+            connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN trip_id INTEGER REFERENCES vehicle_register(id)")
+        vehicle = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle)")}
+        for column, kind in (("tank_litres", "FLOAT"), ("start_fuel", "FLOAT"), ("fuel_start_date", "DATE"),
+                             ("expected_kmpl", "FLOAT"), ("no_fuel_tracking", "BOOLEAN NOT NULL DEFAULT 0")):
+            if column not in vehicle:
+                connection.exec_driver_sql(f"ALTER TABLE vehicle ADD COLUMN {column} {kind}")
+        register = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}
+        for column in ("opening_km", "closing_km", "opening_fuel", "closing_fuel"):
+            if column not in register:
+                connection.exec_driver_sql(f"ALTER TABLE vehicle_register ADD COLUMN {column} FLOAT")
         if "salary_from" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(driver)")}:
             connection.exec_driver_sql("ALTER TABLE driver ADD COLUMN salary_from DATE")
         if "wheels" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}:

@@ -22,7 +22,7 @@ def test_out_of_date_screen_cannot_overwrite(client):
 
 def test_vehicle_with_expenses_cannot_be_deleted(client):
     vehicle = client.post("/api/vehicles", json={"vehicle_no": "MH21AB1234"}).json()
-    line = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 5,
+    line = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 5,
                                               "vehicle_no": "mh21 ab 1234"}).json()
     refused = client.delete(f"/api/vehicles/{vehicle['id']}")
     assert refused.status_code == 409 and "1 expense line" in refused.json()["detail"]
@@ -46,7 +46,7 @@ def test_checks_and_daily_needs(client):
     client.post("/api/departments", json={"name": "Food"})
     client.post("/api/action-plan", json={"department": "Food", "strength": 5, "from_location": "n5",
                                           "from_date": tomorrow, "four_wh": 1})
-    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 5})
+    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 5})
     client.post("/api/money-entries", json={"date": "2026-12-01", "kind": "PO", "amount": 5})
     found = " | ".join(r[2] for r in client.get("/api/reports/checks").json()["tables"][0]["rows"])
     for text in ("No car for arrival of G", "N5: 5 people, holds 2", "4 Wheelers: 1 needed, only 0",

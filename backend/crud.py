@@ -12,6 +12,7 @@ from sqlmodel import Session, select
 
 import bookings
 import contacts
+import fuel
 import export_xlsx
 import money
 import pay
@@ -51,6 +52,9 @@ def check_not_used(session: Session, row):
             raise HTTPException(409, f"Cannot delete: the app needs the header '{row.name}'.")
         uses["expense line(s) (switch it off instead)"] = len(
             session.exec(select(Expense).where(Expense.category == row.name)).all())
+    if isinstance(row, VehicleUse):
+        uses["expense(s) of this trip (delete them or clear their Trip first)"] = len(
+            session.exec(select(Expense).where(Expense.trip_id == row.id)).all())
     if isinstance(row, Department):
         uses["expense line(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(Expense)).all())
         uses["Action plan row(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(ActionPlan)).all())
@@ -192,6 +196,7 @@ def make_crud_router(name, base, table, date_field):
             if table in (GuestTrip, DemoSession):
                 bookings.check(session, item, table)
             if table is VehicleUse:
+                fuel.check_reading(session, item)
                 bookings.check_given(session, item)
                 row.wheels = session.get(Vehicle, item.vehicle_id).wheels
                 if row.wheels != "4W":
@@ -203,6 +208,7 @@ def make_crud_router(name, base, table, date_field):
             if table is Expense:
                 money.check_category(session, item.category)
                 row.department = contacts.department_in_master(session, row.department)
+                fuel.check_trip(session, row)
                 money.check_advance(session, item.advance_id)
                 if not row.advance_id and not row.from_store:
                     row.advance_id = money.pick_advance(session, row.amount)
@@ -224,6 +230,7 @@ def make_crud_router(name, base, table, date_field):
             if table is Expense:
                 money.check_category(session, item.category, row.category)
                 item.department = contacts.department_in_master(session, item.department, row.department)
+                fuel.check_trip(session, item)
                 pay.check_expense_change(session, row, item)
                 money.check_advance(session, item.advance_id)
                 if not item.advance_id and not item.from_store:
@@ -247,6 +254,8 @@ def make_crud_router(name, base, table, date_field):
                 raise HTTPException(409, "Rent has been paid for this hire, so its vehicle cannot change.")
             if table in (GuestTrip, DemoSession) and bookings.moved(row, item):
                 bookings.check(session, item, table, row.id)
+            if table is VehicleUse:
+                fuel.check_reading(session, item)
             if table is VehicleUse and (row.vehicle_id, row.driver_id, row.date, row.time_in) != (item.vehicle_id, item.driver_id, item.date, item.time_in):
                 bookings.check_given(session, item, row.id)
             if table is VehicleUse and (vehicle := session.get(Vehicle, item.vehicle_id)):

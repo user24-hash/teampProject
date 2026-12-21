@@ -1,7 +1,7 @@
 /** One entry per list screen. The table and the form are both built from this. */
 import { todayIso } from './api'
 
-export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'vehicleno' | 'driver' | 'category' | 'department'
+export type FieldType = 'text' | 'number' | 'date' | 'time' | 'select' | 'bool' | 'vehicle' | 'vehicleno' | 'driver' | 'category' | 'department' | 'trip'
 
 export interface Field {
   name: string
@@ -12,6 +12,8 @@ export interface Field {
   default?: unknown
   /** false: form only, not a table column */
   list?: boolean
+  /** false: table only (worked out by the server), not on the form */
+  form?: boolean
   /** show a dropdown filter above the table */
   filter?: boolean
   /** add up in the total row */
@@ -77,7 +79,13 @@ export const SCREENS = {
       { name: 'driver_id', label: 'Driver', type: 'driver' }, // asked only for a 4W
       { name: 'from_place', label: 'From', suggest: true },
       { name: 'to_place', label: 'To', suggest: true },
-      { name: 'approx_km', label: 'Approx km', type: 'number', total: true },
+      { name: 'opening_km', label: 'Opening km', type: 'number', hint: 'Fills in from this vehicle\'s last closing km. Check it against the meter.' },
+      { name: 'opening_fuel', label: 'Opening fuel (L)', type: 'number', list: false,
+        hint: 'Fills in with the fuel the app expects in the tank. Check the gauge and change it if needed.' },
+      { name: 'closing_km', label: 'Closing km', type: 'number', hint: 'The meter reading when the vehicle comes back.' },
+      { name: 'closing_fuel', label: 'Closing fuel (L)', short: 'Fuel left', type: 'number',
+        hint: 'Read the fuel gauge when the vehicle comes back.' },
+      { name: 'approx_km', label: 'Km run', type: 'number', total: true, form: false },
       { name: 'time_out', label: 'Taken time', type: 'time' },
       { name: 'time_in', label: 'Return time', type: 'time' },
       { name: 'vehicle_status', label: 'Vehicle status', suggest: true },
@@ -121,7 +129,10 @@ export const SCREENS = {
         hint: 'Optional. Pick from the Department Master.' },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '2W', '4W'], filter: true },
       { name: 'vehicle_no', label: 'Vehicle no.', type: 'vehicleno' },
-      { name: 'qty', label: 'Quantity', type: 'number', total: true },
+      { name: 'qty', label: 'Quantity', type: 'number', total: true,
+        hint: 'From the bill: for fuel, the litres bought. The fuel left in the tank goes in the Vehicle Register.' },
+      { name: 'full_tank', label: 'Tank filled to full', type: 'bool', list: false },
+      { name: 'trip_id', label: 'Trip', type: 'trip', list: false }, // the Expenses list is already as wide as a screen
       { name: 'amount', label: 'Amount ₹', type: 'number', required: true, total: true },
       { name: 'paid_to', label: 'Paid to', suggest: true },
       { name: 'phone', label: 'Contact no.' },
@@ -165,6 +176,13 @@ export const SCREENS = {
       { name: 'from_whom', label: 'From whom', suggest: true },
       { name: 'driver_id', label: 'Driver', type: 'driver' },
       { name: 'remarks', label: 'Remarks' },
+      { name: 'tank_litres', label: 'Tank size (L)', type: 'number', list: false },
+      { name: 'start_fuel', label: 'Fuel at start (approx L)', type: 'number', list: false },
+      { name: 'fuel_start_date', label: 'Fuel start date', type: 'date', list: false,
+        hint: 'Fill these to start fuel tracking for this vehicle (or it is asked on its first trip in the Vehicle Register).' },
+      { name: 'expected_kmpl', label: 'Expected average (km/L)', type: 'number', list: false,
+        hint: 'What this vehicle should normally give, e.g. 45 for a bike, 12 for a car. Fuel used is compared with it.' },
+      { name: 'no_fuel_tracking', label: "Don't track fuel (hired or personal)", type: 'bool', list: false },
     ],
   } as Screen,
   drivers: {

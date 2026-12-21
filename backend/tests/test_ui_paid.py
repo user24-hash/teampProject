@@ -31,7 +31,7 @@ def test_make_po_list_with_select_all(app):
     app.go("expenses")
     button(app, re.compile("^Create PO request")).click()
     dialog = app.page.locator("dialog")
-    expect(dialog.locator(".po-lines label")).to_have_count(2)
+    expect(dialog.locator(".po-lines tbody tr")).to_have_count(2)
     app.page.locator("dialog").get_by_role("button", name="Create PO request").click()
     expect(dialog).to_contain_text("Tick at least one expense")
     dialog.get_by_label("Select all (2)").check()

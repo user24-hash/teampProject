@@ -3,7 +3,7 @@ import { sum } from '../advances'
 import { api, Row, rupees, showDate } from '../api'
 import AddToPo from '../AddToPo'
 import ColumnMenu from '../ColumnMenu'
-import GroupedExpenses from '../GroupedExpenses'
+import GroupedExpenses, { serialNumbers } from '../GroupedExpenses'
 import RecordForm from '../RecordForm'
 import { SCREENS } from '../screens'
 
@@ -56,6 +56,7 @@ export default function PoView() {
   }
 
   const billsOf = (line: Row) => bills.filter((b) => b.expense_id === line.id)
+  const serial = serialNumbers(lines)  // the same numbers as the table above
   const photos = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
     .flatMap((line) => billsOf(line).map((bill) => ({ bill, line })))
   const name = `PO ${po.po_no || 'without a number'}`
@@ -179,7 +180,7 @@ It is in Expenses as "Not billed"; use “+ Add missing expense line” to add i
         <figure className="po-bill" key={bill.id}>
           <figcaption>
             <span className="screen-only">{name}</span><span className="print-only">{PRINT_NAME}</span>
-            {' '}· {showDate(line.date)} · {line.category} · {line.paid_to} · <b>{rupees(line.amount)}</b>
+            {' '}· Sr. {serial.get(line.id)} · {showDate(line.date)} · {line.category} · {line.paid_to} · <b>{rupees(line.amount)}</b>
           </figcaption>
           <img src={`/api/bills/${bill.id}/image`} alt={`Bill for ${line.category} ${rupees(line.amount)}`} />
         </figure>

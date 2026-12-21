@@ -3,7 +3,7 @@ import datetime as dt
 
 
 def spend(client, amount=100, **extra):
-    r = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": amount, **extra})
+    r = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": amount, **extra})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -29,7 +29,7 @@ def test_bill_date_is_saved_and_can_be_changed(client):
 
 def test_bill_date_cannot_be_in_the_future(client):
     tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
-    r = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "amount": 5, "bill_date": tomorrow})
+    r = client.post("/api/expenses", json={"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 5, "bill_date": tomorrow})
     assert r.status_code == 422
 
 

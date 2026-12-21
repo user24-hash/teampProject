@@ -40,7 +40,7 @@ def test_bad_choices_are_refused(client):
     money = advance(client)
     line = spend(client, 100)
     po = client.post("/api/money/make-po", json={"expense_ids": [line["id"]], "po_no": "P1"}).json()
-    body = {"date": "2026-12-01", "category": "Diesel", "amount": 1, "advance_id": po["id"]}
+    body = {"date": "2026-12-01", "category": "Diesel", "qty": 1, "amount": 1, "advance_id": po["id"]}
     assert client.post("/api/expenses", json=body).status_code == 409
     body |= {"advance_id": money["id"], "from_store": True}
     assert client.post("/api/expenses", json=body).status_code == 422

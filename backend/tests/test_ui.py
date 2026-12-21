@@ -71,6 +71,8 @@ class App:
             dialog.accept()
 
     def add(self, resource, **data):
+        if resource == "expenses" and data.get("category") in ("Diesel", "Petrol", "CNG"):
+            data.setdefault("qty", 1)  # a fuel bill has its litres
         response = self.page.request.post(f"{self.url}/api/{resource}", data=data)
         assert response.ok, response.text()
         return response.json()
@@ -135,7 +137,7 @@ def two_cars(app):
 
 
 def expense(app, amount, paid_to):
-    return app.add("expenses", date="2026-12-01", category="Diesel", amount=amount, paid_to=paid_to)
+    return app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=amount, paid_to=paid_to)
 
 
 def test_status_click_asks_and_keeps_others_changes(app):
@@ -183,7 +185,7 @@ def test_driver_follows_the_car(app):
 
 def test_used_vehicle_is_not_deleted(app):
     app.add("vehicles", vehicle_no="MH01AA1111")
-    app.add("expenses", date="2026-12-01", category="Diesel", amount=5, vehicle_no="MH01AA1111")
+    app.add("expenses", date="2026-12-01", category="Diesel", qty=1, amount=5, vehicle_no="MH01AA1111")
     app.go("vehicles")
     app.row("MH01AA1111").get_by_role("button", name="Delete").click()
     app.page.wait_for_timeout(500)

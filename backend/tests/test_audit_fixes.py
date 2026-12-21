@@ -99,7 +99,7 @@ def test_run_out_date_counts_quiet_days(client):
 
 
 def test_large_amounts_are_readable_in_checks(client):
-    add(client, "expenses", date=DAY, category="Diesel", amount=1234567)
+    add(client, "expenses", date=DAY, category="Diesel", qty=1, amount=1234567)
     rows = client.get("/api/reports/checks").json()["tables"][0]["rows"]
     assert any("1,234,567" in r[2] for r in rows)
 

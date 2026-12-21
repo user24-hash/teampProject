@@ -10,7 +10,8 @@ import money
 from corrections import PERSONAL
 from db import get_session
 from models import (ATTENDANCE, FUEL, ExpenseCategory, ActionPlan, Attendance, DemoSession, Driver, Expense, GuestTrip, MoneyEntry,
-                    StayLocation, Vehicle, advance_label, norm_vehicle)
+                    StayLocation, Vehicle, VehicleUse, advance_label, norm_vehicle)
+import fuel
 
 router = APIRouter(prefix="/api", tags=["reports"])
 
@@ -33,6 +34,7 @@ class Data:
         self.plans = load(ActionPlan)
         self.locations = load(StayLocation)
         self.attendance = load(Attendance)
+        self.register = load(VehicleUse)
         self.vehicle_by_id = {v.id: v for v in self.vehicles}
         self.entry_by_id = {e.id: e for e in self.entries}
         self.driver_by_id = {d.id: d for d in self.drivers}
@@ -423,7 +425,90 @@ def checks(d: Data):
             found.append(["Check", "Expenses", f"Fuel with no vehicle: {what}"])
         elif x.category in FUEL and no not in d.vehicle_by_no and no not in PERSONAL:
             found.append(["Check", "Expenses", f"Unknown vehicle {x.vehicle_no}: {what}"])
+    vehicle_no = lambda r: d.vehicle_by_id[r.vehicle_id].vehicle_no if r.vehicle_id in d.vehicle_by_id else "?"
+    for r, closing in fuel.km_gaps(d.register):
+        found.append(["Check", "Km", f"{vehicle_no(r)} on {nice(r.date)}: opening km {r.opening_km:g}, "
+                                     f"but the last closing km was {closing:g}"])
+    today = dt.date.today()
+    for r in d.register:
+        if r.opening_km is not None and r.closing_km is None and r.date < today:
+            found.append(["Check", "Km", f"{vehicle_no(r)} on {nice(r.date)} ({r.person_name}): no closing km"])
+    for v in d.vehicles:
+        t = fuel.track(v, d.register, d.expenses)
+        if t and t.fuel_left is not None and t.fuel_left < 0:
+            found.append(["Check", "Fuel", f"{v.vehicle_no}: fuel left is below zero ({t.fuel_left:g} L). "
+                                           "A reading, a fuel bill or the start fuel may be wrong"])
+        if t and t.fuel_left is not None and v.tank_litres and t.fuel_left > v.tank_litres + 0.5:
+            found.append(["Check", "Fuel", f"{v.vehicle_no}: fuel left ({t.fuel_left:g} L) is more than the tank holds "
+                                           f"({v.tank_litres:g} L)"])
+        for day, before, after, filled in (t.went_up if t else []):
+            found.append(["Check", "Fuel", f"{v.vehicle_no} on {nice(day)}: fuel left went from {before:g} L to {after:g} L "
+                                           f"with only {filled:g} L of fuel bills in between. A bill or a reading may be missing or wrong"])
+        for r, expected_left, typed in (t.parked if t else []):
+            found.append(["Check", "Fuel", f"{v.vehicle_no} on {nice(r.date)}: opening fuel {typed:g} L, but about "
+                                           f"{expected_left:g} L was expected. Fuel may have gone while parked, or a bill is missing"])
+        if t and not v.expected_kmpl:
+            found.append(["Check", "Fuel", f"{v.vehicle_no}: no expected average (km/L) in the Vehicle Master"])
+        if t:
+            recent = fuel.compare([g for g in t.legs if g["trip"].date >= today - dt.timedelta(days=30)])
+            if recent["over"] and recent["km"] >= 100:
+                found.append(["Check", "Fuel", f"{v.vehicle_no}: last 30 days {recent['actual']:g} L used for {recent['km']:g} km, "
+                                               f"expected {recent['expected']:g} L ({recent['pct']}% more). "
+                                               "Check the readings and bills, or the vehicle"])
+        trip_days = {r.date for r in d.register if r.vehicle_id == v.id}
+        for x in (t.fills if t else []):
+            if not x.trip_id and x.date in trip_days:
+                found.append(["Check", "Fuel", f"{v.vehicle_no} on {nice(x.date)}: fuel bill of {x.qty or 0:g} L "
+                                               f"(₹{x.amount:,.0f}) is not linked to a trip"])
+        for since, day, used in (t.too_much if t else []):
+            found.append(["Check", "Fuel", f"{v.vehicle_no}: {used:g} L used from {nice(since)} to {nice(day)}, more than "
+                                           f"the tank holds ({v.tank_litres:g} L). A reading may be wrong"])
     return found
+
+
+def vehicle_km_fuel(d: Data):
+    """Km from the register readings and fuel from the fuel expenses, for the vehicles whose fuel is tracked;
+    fuel used on the trips against what the vehicle's expected average says it should have used."""
+    show = lambda v: "" if v is None else v
+    inside = lambda day: (not d.start or day >= d.start) and (not d.end or day <= d.end)
+    summary, days, periods, trips = [], [], [], []
+    for v in d.vehicles:
+        t = fuel.track(v, d.register, d.expenses)
+        if not t:
+            continue
+        mine = [x for x in t.days.items() if inside(x[0])]
+        run, litres, rupees = (round(sum(x[k] for _, x in mine), 2) for k in ("km", "litres", "rupees"))
+        legs = [g for g in t.legs if inside(g["trip"].date)]
+        c = fuel.compare(legs)
+        note = "rough average (needs two full tanks)" if t.rough else "fuel left not known yet" if t.fuel_left is None else ""
+        if c["over"]:
+            note = (note + "; " if note else "") + f"used {c['pct']}% more than expected"
+        summary.append([v.vehicle_no, v.model, run, litres, rupees, show(t.average),
+                        round(rupees / run, 2) if run else "", show(t.fuel_left), show(v.expected_kmpl),
+                        show(c["expected"]), show(c["actual"]), show(c["diff"]), note])
+        for day, x in mine:
+            days.append([day.isoformat(), v.vehicle_no, show(x["opening"]), show(x["closing"]), x["km"], x["litres"],
+                         x["rupees"], show(x["used"]), show(x["left"]), show(x.get("expected")), show(x.get("actual"))])
+        periods += [[v.vehicle_no, a.isoformat(), b.isoformat(), k, l, round(k / l, 2)]
+                    for a, b, k, l in t.periods if inside(b)]
+        for g in legs:
+            r = fuel.leg_row(g)
+            trips.append([r["date"], r["time"], v.vehicle_no, r["person"], show(r["opening_km"]), show(r["closing_km"]),
+                          r["km"], show(r["opening_fuel"]), r["refuels"], show(r["closing_fuel"]), show(r["actual"]),
+                          show(r["expected"]), show(r["diff"]), "more than 15% over" if r["over"] else ""])
+    days.sort(key=lambda r: (r[0], r[1]))
+    trips.sort(key=lambda r: (r[0], r[1], r[2]))
+    return [table("Vehicles", ["Vehicle no.", "Model", "Km run", "Fuel filled (L)", "Fuel ₹", "Average km/L (approx)",
+                               "₹ per km", "Fuel left now (approx L)", "Expected km/L", "Expected fuel (L)",
+                               "Actual fuel used (approx L)", "Difference (L)", "Note"], summary, total_of(summary, [2, 3, 4])),
+            table("By day", ["Date", "Vehicle no.", "Opening km", "Closing km", "Km run", "Fuel filled (L)", "Fuel ₹",
+                             "Fuel used (approx L)", "Fuel left (approx L)", "Expected fuel (L)", "Actual fuel used (approx L)"],
+                  days, total_of(days, [4, 5, 6])),
+            table("Trips", ["Date", "Time", "Vehicle no.", "Name", "Opening km", "Closing km", "Km run", "Opening fuel (L)",
+                            "Refuels (L)", "Closing fuel (L)", "Actual used (approx L)", "Expected (L)", "Difference (L)", "Note"],
+                  trips, total_of(trips, [6])),
+            table("Average by reading", ["Vehicle no.", "From", "To", "Km", "Fuel used (approx L)",
+                                         "Km per litre (approx)"], periods)]
 
 
 def checks_report(d: Data):
@@ -437,6 +522,7 @@ REPORTS = {
     "po-not-generated": ("PO not generated", po_not_generated),
     "expenses": ("Expenses", expenses_report),
     "fuel-vehicle": ("Fuel and vehicle-wise", fuel_by_vehicle),
+    "vehicle-km-fuel": ("Vehicle km and fuel", vehicle_km_fuel),
     "spend-by-person": ("Spend by person", spend_by_person),
     "spend-by-department": ("Spend by department", spend_by_department),
     "personal-vehicles": ("Personal vehicles", personal_vehicles),

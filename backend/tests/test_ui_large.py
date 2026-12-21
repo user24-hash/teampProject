@@ -19,7 +19,7 @@ def test_long_list_and_make_po(app):
 
     app.page.get_by_role("button", name=re.compile("^Create PO request")).click()
     dialog = app.page.locator("dialog")
-    lines = dialog.locator(".po-lines label")
+    lines = dialog.locator(".po-lines tbody tr")
     expect(lines).to_have_count(100)
     dialog.get_by_label("Select all (105)").uncheck()
     dialog.get_by_label("Select all (105)").check()

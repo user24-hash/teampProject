@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 import attendance
 import bills
 import contacts
+import fuel
 import history
 import import_template
 import money
@@ -35,6 +36,7 @@ app.include_router(money.router)
 app.include_router(pay.router)
 app.include_router(bills.router)
 app.include_router(contacts.router)
+app.include_router(fuel.router)
 app.include_router(history.router)
 app.include_router(attendance.router)
 app.include_router(reports.router)

@@ -3,6 +3,15 @@ import { sum } from './advances'
 import { Row, rupees, showDate } from './api'
 
 const number = (n: number, digits = 2) => n.toLocaleString('en-IN', { maximumFractionDigits: digits })
+const byDate = (a: Row, b: Row) => a.date.localeCompare(b.date) || a.id - b.id
+
+/** Sr. No. of each line: one count over all the headers, in the order the table shows them (header A-Z, then date). */
+export function serialNumbers(lines: Row[]): Map<number, number> {
+  const header = (x: Row) => String(x.category)
+  // the same header order as the groups below (plain .sort(), not localeCompare)
+  const order = [...lines].sort((a, b) => (header(a) < header(b) ? -1 : header(a) > header(b) ? 1 : byDate(a, b)))
+  return new Map(order.map((x, i) => [x.id, i + 1]))
+}
 
 /**
  * Expense lines grouped by header, each group with its total, then a grand total and the total of each header.
@@ -12,7 +21,8 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
   { lines: Row[]; headers: Row[]; hasBill?: (line: Row) => boolean; actions?: (line: Row) => ReactNode
     /** the sort and filter menu of a column, drawn in its heading: given the field name and label */
     menu?: (field: string, label: string) => ReactNode }) {
-  const sorted = [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+  const sorted = [...lines].sort(byDate)
+  const serial = serialNumbers(lines)
   // Per header: a rate per unit (L, kg, Nos) from the lines that have a quantity; with none, the average per entry.
   const groups = [...new Set(lines.map((x) => x.category as string))].sort().map((header) => {
     const own = sorted.filter((x) => x.category === header)
@@ -27,7 +37,7 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
       note: missing ? `${missing} without quantity` : '',
     }
   })
-  const before = 5 // columns left of Amount
+  const before = 6 // columns left of Amount
   const after = (hasBill ? 1 : 0) + (actions ? 1 : 0) // columns right of Amount
 
   return (
@@ -37,6 +47,7 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
         <table className="grouped">
           <thead>
             <tr>
+              <th className="num">Sr. No.</th>
               <th><span className="headcell">Date{menu?.('date', 'Date')}</span></th>
               <th><span className="headcell">Bill date{menu?.('bill_date', 'Bill date')}</span></th>
               <th><span className="headcell">Vehicle{menu?.('vehicle_no', 'Vehicle')}</span></th>
@@ -52,6 +63,7 @@ export default function GroupedExpenses({ lines, headers, hasBill, actions, menu
                 <tr className="group-head"><td colSpan={before + 1 + after}>{g.header}</td></tr>
                 {g.own.map((x) => (
                   <tr key={x.id}>
+                    <td data-label="Sr. No." className="num">{serial.get(x.id)}</td>
                     <td data-label="Date" className="date">{showDate(x.date)}</td>
                     <td data-label="Bill date" className="date">{showDate(x.bill_date)}</td>
                     <td data-label="Vehicle">{x.vehicle_no}</td>
