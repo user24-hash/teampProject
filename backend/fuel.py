@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 import bookings
+import contacts
 import money
 from db import get_session
 from models import FUEL, Expense, Vehicle, VehicleUse, VehicleUseBase, norm_vehicle
@@ -356,6 +357,7 @@ def register_with_setup(body: TripWithSetup, session: Session = Depends(get_sess
             vehicle.start_fuel, vehicle.fuel_start_date = trip.opening_fuel, trip.date
         check_reading(session, trip, vehicle)
         bookings.check_given(session, trip, existing.id if existing else None)
+        trip.department = contacts.department_in_master(session, trip.department, existing.department if existing else "")
         row = existing or VehicleUse()
         for name, value in trip.model_dump().items():
             setattr(row, name, value)
@@ -520,7 +522,7 @@ def trips_for(vehicle_no: str, date: dt.date, session: Session = Depends(get_ses
         return []
     rows = session.exec(select(VehicleUse).where(VehicleUse.vehicle_id == vehicle.id)).all()
     near = sorted((r for r in rows if date - dt.timedelta(days=1) <= r.date <= date), key=order)
-    return [{"id": r.id, "label": trip_label(r), "date": r.date} for r in near]
+    return [{"id": r.id, "label": trip_label(r), "date": r.date, "department": r.department} for r in near]
 
 
 @router.get("/trip-totals")

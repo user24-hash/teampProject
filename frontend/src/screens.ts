@@ -76,6 +76,8 @@ export const SCREENS = {
       { name: 'person_name', label: 'Name', required: true, suggest: true },
       { name: 'wheels', label: 'Type', type: 'select', options: ['', '4W', '2W'], filter: true },
       { name: 'vehicle_id', label: 'Vehicle', type: 'vehicle', required: true },
+      { name: 'department', label: 'Department', type: 'department', filter: true,
+        hint: 'Optional. Which department this trip is for. Its expenses take this department.' },
       { name: 'driver_id', label: 'Driver', type: 'driver' }, // asked only for a 4W
       { name: 'from_place', label: 'From', suggest: true },
       { name: 'to_place', label: 'To', suggest: true },
@@ -168,17 +170,12 @@ export const SCREENS = {
     title: 'Vehicles',
     singular: 'vehicle',
     endpoint: 'vehicles',
-    contacts: [['rider_name', 'rider_phone']],
     fields: [
       { name: 'wheels', label: 'Type', type: 'select', options: ['4W', '2W'], default: '4W', filter: true },
       { name: 'vehicle_no', label: 'Vehicle no.', required: true },
       { name: 'model', label: 'Model', suggest: true },
       { name: 'from_whom', label: 'From whom', suggest: true },
-      { name: 'driver_id', label: 'Driver', short: 'Driver / Name', type: 'driver' }, // a 4W: from the Drivers Master
-      { name: 'rider_name', label: 'Name', suggest: true, list: false, hint: 'Anyone who uses this 2W; type the name.' },
-      { name: 'rider_phone', label: 'Contact no.', list: false },
-      { name: 'department', label: 'Allocated to department', short: 'Department', type: 'department', filter: true,
-        hint: 'Optional. Its expenses take this department.' },
+      { name: 'driver_id', label: 'Driver', type: 'driver' }, // a 4W only: from the Drivers Master
       { name: 'remarks', label: 'Remarks' },
       { name: 'tank_litres', label: 'Tank size (L)', type: 'number', list: false },
       { name: 'start_fuel', label: 'Fuel at start (approx L)', type: 'number', list: false },

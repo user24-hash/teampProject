@@ -226,7 +226,7 @@ def fuel_by_vehicle(d: Data):
     for no, lines in _vehicle_groups(d).items():
         v = d.vehicle_by_no.get(no)
         label = v.vehicle_no if v else (lines[0].vehicle_no if no else "No vehicle")
-        rows.append([label, v.model if v else "", (v.rider_name or d.driver_name(v.driver_id)) if v else ""]
+        rows.append([label, v.model if v else "", d.driver_name(v.driver_id) if v else ""]
                     + _vehicle_money(lines))
     rows.sort(key=lambda r: -r[-2])
     return [table("Fuel and vehicle-wise", ["Vehicle no.", "Model", "Driver"] + FUEL_COLUMNS, rows,
@@ -290,7 +290,7 @@ def vehicle_master(d: Data):
     for v in d.vehicles:
         lines = groups.get(norm_vehicle(v.vehicle_no), [])
         trips = sum(1 for t in d.within(d.trips) if t.vehicle_id == v.id)
-        rows.append([v.wheels, v.vehicle_no, v.model, v.from_whom, v.rider_name or d.driver_name(v.driver_id), trips,
+        rows.append([v.wheels, v.vehicle_no, v.model, v.from_whom, d.driver_name(v.driver_id), trips,
                      r2(sum(x.amount for x in lines))])
     counts = defaultdict(int)
     for v in d.vehicles:
@@ -561,17 +561,19 @@ def vehicle_day(d: Data, day):
         teams = sum(getattr(p, field) for p in active)
         guests = sum(1 for v in own if v.id in on_trip)
         staff = sum(1 for v in own if v.id in with_staff)
-        rows.append({"type": label, "total": len(own), "with_driver": sum(1 for v in own if v.driver_id or v.rider_name),
+        rows.append({"type": label, "total": len(own), "with_driver": sum(1 for v in own if v.driver_id),
                      "teams": teams, "guests": guests, "staff": staff, "free": len(own) - teams - guests - staff,
                      "whole_plan": sum(getattr(p, field) for p in d.plans)})
-    # Vehicles of each department (Vehicle Master): how many, and how many are out on that day (trips, demos, staff).
-    by_department = defaultdict(lambda: {"four": 0, "two": 0, "out": 0})
-    for v in d.vehicles:
-        line = by_department[v.department or "(not allocated)"]
-        line["four" if v.wheels == "4W" else "two"] += 1
-        line["out"] += v.id in on_trip or v.id in with_staff
-    departments = sorted(([name, x["four"], x["two"], x["four"] + x["two"], x["out"], x["four"] + x["two"] - x["out"]]
-                          for name, x in by_department.items()), key=lambda r: (r[0] == "(not allocated)", r[0].upper()))
+    # Vehicle Register trips of that day, by the department entered on each trip: 4W, 2W, all, km run.
+    wheels_of = {v.id: v.wheels for v in d.vehicles}
+    by_department = defaultdict(lambda: [0, 0, 0.0])
+    for r in d.register:
+        if r.date == day:
+            line = by_department[r.department or "(not entered)"]
+            line[0 if wheels_of.get(r.vehicle_id, r.wheels) == "4W" else 1] += 1
+            line[2] += r.approx_km or 0
+    departments = sorted(([name, four, two, four + two, r2(km)] for name, (four, two, km) in by_department.items()),
+                         key=lambda r: (r[0] == "(not entered)", r[0].upper()))
     listed = [(t.time, t.direction, t.guest_name, t) for t in trips]
     listed += [(x.pickup_time or x.start_time, "Demo", x.location, x) for x in demos]
     listed.sort(key=lambda line: line[0] or dt.time.max)

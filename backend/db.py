@@ -99,6 +99,10 @@ def init_db():
             connection.exec_driver_sql("ALTER TABLE vehicle_register ADD COLUMN wheels VARCHAR NOT NULL DEFAULT ''")
             connection.exec_driver_sql("UPDATE vehicle_register SET wheels = "
                                        "COALESCE((SELECT wheels FROM vehicle WHERE vehicle.id = vehicle_id), '')")
+        if "department" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}:
+            connection.exec_driver_sql("ALTER TABLE vehicle_register ADD COLUMN department VARCHAR NOT NULL DEFAULT ''")
+            connection.exec_driver_sql("UPDATE vehicle_register SET department = "
+                                       "COALESCE((SELECT department FROM vehicle WHERE vehicle.id = vehicle_id), '')")
         if "driver_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}:
             connection.exec_driver_sql("ALTER TABLE vehicle_register ADD COLUMN driver_id INTEGER REFERENCES driver(id)")
         ensure_categories(connection)

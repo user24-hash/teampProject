@@ -66,7 +66,7 @@ class VehicleBase(Input):
     from_whom: str = ""
     driver_id: Optional[int] = Field(default=None, foreign_key="driver.id")
     remarks: str = ""
-    department: str = ""  # allocated to (Department Master); its expenses take this department
+    department: str = ""  # no longer on screen: each trip has its own department; kept to fill old trips once
     rider_name: str = ""  # a 2W has a typed name (anyone); a 4W has a driver from the Drivers Master
     rider_phone: str = ""  # the 2W name's contact no.
     # Fuel tracking starts on fuel_start_date, with about start_fuel litres in the tank. Blank: not tracked.
@@ -208,8 +208,10 @@ class VehicleUseBase(Input):
     closing_km: Optional[float] = Field(default=None, ge=0, le=10_000_000)
     opening_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)  # fuel in the tank when it goes out
     closing_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)  # fuel left after the trip, read off the gauge
+    department: str = ""  # the department this trip is for (Department Master); optional
 
     _name = field_validator("person_name")(_required)
+    _dept = field_validator("department")(lambda v: " ".join((v or "").split()))
 
     @model_validator(mode="after")
     def _meter(self):

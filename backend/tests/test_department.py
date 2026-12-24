@@ -1,4 +1,5 @@
 """Department Master: expenses and the Action plan pick from it; renames follow; the report tables."""
+import datetime as dt
 import io
 import sqlite3
 
@@ -106,30 +107,57 @@ def test_spend_by_department_and_its_headers(client):
     assert tables(client, "expenses")[0]["columns"][-1] == "Department"
 
 
-def test_vehicle_allocated_to_a_department(client):
+def test_each_trip_has_its_own_department(client):
+    today = dt.date.today().isoformat()
     dept = add(client, "departments", name="Accounts Deptt")
-    car = add(client, "vehicles", vehicle_no="MH21AA1001", wheels="4W", department="accounts  deptt")
-    assert car["department"] == "Accounts Deptt"  # the master's spelling
-    bad = client.post("/api/vehicles", json={"vehicle_no": "MH21AA1002", "department": "Nowhere"})
+    car = add(client, "vehicles", vehicle_no="MH21AA1001", wheels="4W", no_fuel_tracking=True)
+    bike = add(client, "vehicles", vehicle_no="MH21AA1003", wheels="2W", no_fuel_tracking=True)
+    trip = add(client, "vehicle-register", date=today, person_name="Asha", vehicle_id=car["id"], department="accounts  deptt",
+               time_out="09:00:00", opening_km=100, closing_km=130)
+    assert trip["department"] == "Accounts Deptt"  # the master's spelling
+    bad = client.post("/api/vehicle-register", json={"date": today, "person_name": "B", "vehicle_id": car["id"],
+                                                     "department": "Nowhere"})
     assert bad.status_code == 422 and "not in the Department Master" in bad.text
-    add(client, "vehicles", vehicle_no="MH21AA1003", wheels="2W")  # no department: allowed
+    add(client, "vehicle-register", date=today, person_name="Ravi", vehicle_id=bike["id"])  # no department: allowed
+    assert client.get(f"/api/fuel/trips?vehicle_no=MH21AA1001&date={today}").json()[0]["department"] == "Accounts Deptt"
     client.put(f"/api/departments/{dept['id']}", json={"name": "ACCOUNTS", "active": True})
-    assert next(v for v in client.get("/api/vehicles").json() if v["id"] == car["id"])["department"] == "ACCOUNTS"
+    assert next(t for t in client.get("/api/vehicle-register").json() if t["id"] == trip["id"])["department"] == "ACCOUNTS"  # renames follow
     gone = client.delete(f"/api/departments/{dept['id']}")
-    assert gone.status_code == 409 and "1 vehicle(s)" in gone.text
+    assert gone.status_code == 409 and "1 Vehicle Register trip(s)" in gone.text
     rows = client.get("/api/summary").json()["vehicle_day"]["departments"]
-    assert rows == [["ACCOUNTS", 1, 0, 1, 0, 1], ["(not allocated)", 0, 1, 1, 0, 1]]
+    assert rows == [["ACCOUNTS", 1, 0, 1, 30], ["(not entered)", 0, 1, 1, 0]]
 
 
-def test_import_gives_an_expense_its_vehicles_department(client):
-    data = filled(Vehicles=[{"Type": "2W", "Vehicle no.": "MH21AA2001", "Department": "Stores"}],
+def test_old_trips_take_their_vehicles_department_once(tmp_path, monkeypatch):
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE vehicle (id INTEGER PRIMARY KEY, wheels VARCHAR, vehicle_no VARCHAR, department VARCHAR)")
+    old.execute("CREATE TABLE vehicle_register (id INTEGER PRIMARY KEY, date DATE, person_name VARCHAR, vehicle_id INTEGER)")
+    old.executemany("INSERT INTO vehicle (wheels, vehicle_no, department) VALUES (?, ?, ?)",
+                    [("4W", "MH21AA1", "Stores"), ("2W", "MH21AA2", "")])
+    old.executemany("INSERT INTO vehicle_register (date, person_name, vehicle_id) VALUES ('2026-12-01', 'A', ?)", [(1,), (2,)])
+    old.commit()
+    old.close()
+    engine = create_engine(f"sqlite:///{path}")
+    monkeypatch.setattr(db, "engine", engine)
+    db.init_db()
+    with sqlite3.connect(path) as check:
+        check.execute("UPDATE vehicle_register SET department = 'Garden' WHERE id = 1")  # changed by hand later
+    db.init_db()  # not filled again
+    engine.dispose()
+    check = sqlite3.connect(path)
+    assert [r[0] for r in check.execute("SELECT department FROM vehicle_register ORDER BY id")] == ["Garden", ""]
+    check.close()
+
+
+def test_import_leaves_an_expense_without_department_blank(client):
+    data = filled(Vehicles=[{"Type": "2W", "Vehicle no.": "MH21AA2001"}],
                   Expenses=[{"Date": "02-12-2026", "Header": "Parking", "Amount": 20, "Vehicle no.": "MH21AA2001"},
                             {"Date": "02-12-2026", "Header": "Parking", "Amount": 30, "Vehicle no.": "MH21AA2001",
                              "Department": "Garden"}])
     result = send(client, data, save=True).json()
     assert result["saved"], result
-    assert sorted(x["department"] for x in client.get("/api/expenses").json()) == ["Garden", "Stores"]
-    assert client.get("/api/vehicles").json()[0]["department"] == "Stores"
+    assert sorted(x["department"] for x in client.get("/api/expenses").json()) == ["", "Garden"]
 
 
 def test_a_2w_has_a_typed_name_and_a_4w_a_driver(client):

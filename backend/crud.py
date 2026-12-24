@@ -59,6 +59,7 @@ def check_not_used(session: Session, row):
         uses["expense line(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(Expense)).all())
         uses["Action plan row(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(ActionPlan)).all())
         uses["vehicle(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(Vehicle)).all())
+        uses["Vehicle Register trip(s)"] = sum(key(x.department) == key(row.name) for x in session.exec(select(VehicleUse)).all())
     if isinstance(row, Hire):
         uses["rent payment(s)"] = len(session.exec(select(Payment).where(Payment.hire_id == row.id)).all())
     found = " and ".join(f"{n} {what}" for what, n in uses.items() if n)
@@ -190,7 +191,7 @@ def make_crud_router(name, base, table, date_field):
                 check_category_change(session, None, item)
             if table is Department:
                 contacts.check_department_change(session, None, item)
-            if table in (ActionPlan, Vehicle):
+            if table in (ActionPlan, Vehicle, VehicleUse):
                 row.department = contacts.department_in_master(session, row.department)
             if table is MoneyEntry and row.kind == "PO" and not row.po_no:
                 row.po_no = money.next_po_no(session)
@@ -246,7 +247,7 @@ def make_crud_router(name, base, table, date_field):
                 check_category_change(session, row, item)
             if table is Department:
                 contacts.check_department_change(session, row, item)
-            if table in (ActionPlan, Vehicle):
+            if table in (ActionPlan, Vehicle, VehicleUse):
                 item.department = contacts.department_in_master(session, item.department, row.department)
             if table is Attendance:
                 pay.check_attendance_open(session, [row.driver_id], row.date)

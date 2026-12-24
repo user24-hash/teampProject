@@ -260,25 +260,28 @@ function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: str
         On guest trips and demos: different cars entered on that day's arrivals, departures and demo sessions.
         With staff: given out on the Vehicle Register and not returned by then.
       </p>
-      <h3>Vehicles by department</h3>
-      <table className="log by-department-vehicles">
-        <thead>
-          <tr><th>Department</th><th className="num">4 Wheelers</th><th className="num">2 Wheelers</th><th className="num">Total</th>
-            <th className="num">Out (trips, demos, with staff)</th><th className="num">Free</th></tr>
-        </thead>
-        <tbody>
-          {info.departments.map((r: any[]) => (
-            <tr key={r[0]}>
-              <td data-label="Department">{r[0]}</td><td data-label="4 Wheelers" className="num">{r[1]}</td>
-              <td data-label="2 Wheelers" className="num">{r[2]}</td><td data-label="Total" className="num">{r[3]}</td>
-              <td data-label="Out (trips, demos, with staff)" className="num">{r[4]}</td><td data-label="Free" className="num">{r[5]}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot><tr><td>Total</td>{[1, 2, 3, 4, 5].map((i) => (
-          <td key={i} className="num">{info.departments.reduce((sum: number, r: any[]) => sum + r[i], 0)}</td>))}</tr></tfoot>
-      </table>
-      <p className="muted">From "Allocated to department" in the Vehicle Master.</p>
+      <h3>Trips by department</h3>
+      {!info.departments.length && <p className="muted">No Vehicle Register trip on this day.</p>}
+      {!!info.departments.length && (
+        <table className="log by-department-vehicles">
+          <thead>
+            <tr><th>Department</th><th className="num">4W trips</th><th className="num">2W trips</th><th className="num">All trips</th>
+              <th className="num">Km run</th></tr>
+          </thead>
+          <tbody>
+            {info.departments.map((r: any[]) => (
+              <tr key={r[0]}>
+                <td data-label="Department">{r[0]}</td><td data-label="4W trips" className="num">{r[1]}</td>
+                <td data-label="2W trips" className="num">{r[2]}</td><td data-label="All trips" className="num">{r[3]}</td>
+                <td data-label="Km run" className="num">{r[4].toLocaleString('en-IN')}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td>Total</td>{[1, 2, 3, 4].map((i) => (
+            <td key={i} className="num">{Math.round(info.departments.reduce((sum: number, r: any[]) => sum + r[i], 0) * 100) / 100}</td>))}</tr></tfoot>
+        </table>
+      )}
+      <p className="muted">From the Department entered on each Vehicle Register trip of this day.</p>
       <h3>Guest trips and demos on this day ({info.trips.length})</h3>
       {!info.trips.length && <p className="muted">None.</p>}
       <ul>

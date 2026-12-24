@@ -594,46 +594,45 @@ def test_po_view_numbers_lines_across_headers(app):
     expect(lines.nth(1).locator("td").first).to_have_text("2")  # numbers follow what is shown
 
 
-def test_vehicle_department_fills_the_expense_and_shows_on_the_dashboard(app):
+def test_trip_department_fills_the_expense_and_shows_on_the_dashboard(app):
+    today = dt.date.today().isoformat()
     for name in ("Stores", "Garden"):
         app.add("departments", name=name)
+    app.add("vehicles", wheels="4W", vehicle_no="MH21AA3001", no_fuel_tracking=True)
     app.go("vehicles")
-    app.page.get_by_role("button", name="+ Add vehicle").click()
-    app.field("Vehicle no.").fill("MH21AA3001")
-    app.field("Allocated to department").select_option("Stores")
+    expect(app.page.locator("th", has_text="Department")).to_have_count(0)  # not on the Vehicle Master any more
+    app.go("register")
+    app.page.get_by_role("button", name="+ Add register entry").click()
+    app.field("Name").fill("Asha")
+    app.field("Vehicle").click()
+    app.page.get_by_role("option", name=re.compile("^MH21AA3001")).first.click()
+    app.field("Department").select_option("Stores")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog.modal")).to_have_count(0)
-    expect(app.row("MH21AA3001").locator("td[data-label='Allocated to department']")).to_have_text("Stores")
+    expect(app.row("Asha").locator("td[data-label='Department']")).to_have_text("Stores")
+    trip = next(t for t in app.get("vehicle-register") if t["person_name"] == "Asha")
     app.go("expenses")
     app.page.get_by_role("button", name="+ Add expense").click()
     app.field("Header").select_option("Parking")
     app.field("Vehicle no.").click()
     app.page.get_by_role("option", name=re.compile("^MH21AA3001")).first.click()
-    expect(app.field("Department")).to_have_value("Stores")  # from the vehicle
-    app.field("Department").select_option("Garden")  # what is chosen by hand stays
-    app.field("Vehicle no.").click()
-    app.page.get_by_role("option", name=re.compile("^MH21AA3001")).first.click()
-    expect(app.field("Department")).to_have_value("Garden")
+    expect(app.field("Department")).to_have_value("")  # the vehicle has no department now
+    app.field("Trip").select_option(str(trip["id"]))
+    expect(app.field("Department")).to_have_value("Stores")  # from the trip
     app.go("summary")
     table = app.page.locator("table.by-department-vehicles")
     expect(table.locator("tbody tr").first).to_contain_text("Stores")
     expect(table.locator("tfoot")).to_contain_text("Total")
 
 
-def test_vehicle_master_2w_takes_a_typed_name(app):
+def test_vehicle_master_2w_has_no_driver_name_or_contact(app):
     app.add("drivers", name="Navin")
     app.go("vehicles")
+    expect(app.page.locator("th", has_text="Contact no.")).to_have_count(0)
     app.page.get_by_role("button", name="+ Add vehicle").click()
     app.field("Type").select_option("2W")
-    expect(app.page.locator("dialog").get_by_text("Driver", exact=True)).to_have_count(0)
-    app.field("Vehicle no.").fill("MH21AA5001")
-    app.field("Name").fill("Ravi Patil")
-    app.field("Contact no.").fill("9876543210")
-    app.page.get_by_role("button", name="Save").click()
-    expect(app.page.locator("dialog.modal")).to_have_count(0)
-    expect(app.row("MH21AA5001").locator("td[data-label='Driver']")).to_have_text("Ravi Patil")
-    app.page.get_by_role("button", name="+ Add vehicle").click()
+    dialog = app.page.locator("dialog")
+    for label in ("Driver", "Name", "Contact no."):
+        expect(dialog.get_by_text(label, exact=True)).to_have_count(0)
     app.field("Type").select_option("4W")
-    expect(app.page.locator("dialog").get_by_text("Name", exact=True)).to_have_count(0)
-    expect(app.page.locator("dialog").get_by_text("Contact no.", exact=True)).to_have_count(0)
     expect(app.field("Driver")).to_be_visible()

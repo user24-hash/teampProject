@@ -120,7 +120,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
   function display(row: Row, f: Field): string {
     const v = row[f.name]
     if (f.type === 'vehicle') return vehicles.find((x) => x.id === v)?.vehicle_no ?? ''
-    if (f.type === 'driver') return row.rider_name || (drivers.find((x) => x.id === v)?.name ?? '')  // a 2W's typed name
+    if (f.type === 'driver') return drivers.find((x) => x.id === v)?.name ?? ''
     if (f.type === 'trip') return v ? tripTotals[String(v)]?.label ?? 'a trip' : ''
     if (f.type === 'date') return showDate(v)
     if (f.type === 'time') return showTime(v)

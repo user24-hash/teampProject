@@ -88,7 +88,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
 
   // Expenses: the trips of the chosen vehicle on that date and the day before, for the Trip box.
   const hasTrip = screen.fields.some((f) => f.type === 'trip')
-  const [trips, setTrips] = useState<{ id: number; label: string }[]>([])
+  const [trips, setTrips] = useState<{ id: number; label: string; department?: string }[]>([])
   const listedNo = hasTrip ? allVehicles.find((v) => plain(v.vehicle_no) === plain(values.vehicle_no)) : undefined
   const fuelBill = FUEL.includes(String(values.category))
   // A fuel bill of a vehicle whose fuel is tracked must say whether it was filled during a trip.
@@ -100,7 +100,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       return
     }
     let latest = true
-    api<{ id: number; label: string }[]>(`fuel/trips?vehicle_no=${encodeURIComponent(String(listedNo.vehicle_no))}&date=${values.date}`)
+    api<{ id: number; label: string; department?: string }[]>(`fuel/trips?vehicle_no=${encodeURIComponent(String(listedNo.vehicle_no))}&date=${values.date}`)
       .then((found) => {
         if (!latest) return
         setTrips(found)
@@ -164,10 +164,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       }
       // A quantity belongs to fuel and the like; it must not stay behind under another category.
       if (name === 'category' && !unitOf(value)) next.qty = ''
-      if (screen.endpoint === 'vehicles' && name === 'wheels') {  // only one kind of driver
-        if (value === '2W') next.driver_id = ''
-        else next.rider_name = next.rider_phone = ''
-      }
+      if (screen.endpoint === 'vehicles' && name === 'wheels' && value === '2W') next.driver_id = ''  // a 2W has no driver
       if (name === 'category' && 'full_tank' in next && !FUEL.includes(String(value))) next.full_tank = false
       // Where there is a Type box (Vehicle Register), it and the vehicle list agree.
       if ('vehicle_id' in next) {
@@ -180,13 +177,13 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       if ('vehicle_no' in next && 'wheels' in next) {
         const listed = (no: unknown) => allVehicles.find((v) => plain(v.vehicle_no) === plain(no))
         if (name === 'vehicle_no' && listed(value)) next.wheels = listed(value)!.wheels
-        // the vehicle's department, into an empty Department box (or one this form filled in itself)
-        if (name === 'vehicle_no' && 'department' in next && listed(value)?.department
-          && (!old.department || old.department === auto.current.department)) {
-          next.department = listed(value)!.department
-          auto.current.department = String(next.department)
-        }
         if (name === 'wheels' && value && listed(old.vehicle_no) && listed(old.vehicle_no)!.wheels !== value) next.vehicle_no = ''
+      }
+      // the trip's department, into an empty Department box (or one this form filled in itself)
+      const tripDept = name === 'trip_id' ? trips.find((t) => String(t.id) === String(value))?.department : ''
+      if (tripDept && 'department' in next && (!old.department || old.department === auto.current.department)) {
+        next.department = tripDept
+        auto.current.department = tripDept
       }
       if (name === 'vehicle_id' && 'rented_from' in next && !old.rented_from) {
         next.rented_from = allVehicles.find((v) => String(v.id) === String(value))?.from_whom ?? ''
@@ -362,8 +359,8 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
             && (!['opening_fuel', 'closing_fuel'].includes(f.name) || askFuel)
             && (f.type !== 'trip' || Boolean(listedNo))
             && (screen.endpoint !== 'vehicle-register' || f.name !== 'driver_id' || values.wheels === '4W')
-            // Vehicle Master: a 4W has a driver from the Drivers Master, a 2W a typed Name
-            && (screen.endpoint !== 'vehicles' || (f.name === 'driver_id' ? values.wheels !== '2W' : !['rider_name', 'rider_phone'].includes(f.name) || values.wheels === '2W'))).map((f) => (
+            // Vehicle Master: only a 4W has a driver
+            && (screen.endpoint !== 'vehicles' || f.name !== 'driver_id' || values.wheels !== '2W')).map((f) => (
             <label key={f.name} className={f.type === 'bool' ? 'check' : ''}>
               <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}
                 {(f.required || f.name === 'opening_fuel' || (f.name === 'closing_fuel' && back)

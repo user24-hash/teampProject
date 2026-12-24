@@ -29,7 +29,7 @@ export default function TripExpenses({ trip, vehicles, drivers, start, onClose }
 
   const done = () => (start === 'add' ? onClose() : load())
   const preset = { date: trip.date, wheels: vehicle?.wheels ?? '', vehicle_no: vehicle?.vehicle_no ?? '', category: 'Diesel',
-    trip_id: String(trip.id), department: vehicle?.department ?? '' }
+    trip_id: String(trip.id), department: trip.department ?? '' }
   const title = `Expenses of the trip: ${showDate(trip.date)} · ${trip.person_name} · ${vehicle?.vehicle_no ?? ''}`
 
   return (
