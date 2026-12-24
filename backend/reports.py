@@ -226,7 +226,7 @@ def fuel_by_vehicle(d: Data):
     for no, lines in _vehicle_groups(d).items():
         v = d.vehicle_by_no.get(no)
         label = v.vehicle_no if v else (lines[0].vehicle_no if no else "No vehicle")
-        rows.append([label, v.model if v else "", d.driver_name(v.driver_id) if v else ""]
+        rows.append([label, v.model if v else "", (v.rider_name or d.driver_name(v.driver_id)) if v else ""]
                     + _vehicle_money(lines))
     rows.sort(key=lambda r: -r[-2])
     return [table("Fuel and vehicle-wise", ["Vehicle no.", "Model", "Driver"] + FUEL_COLUMNS, rows,
@@ -290,7 +290,7 @@ def vehicle_master(d: Data):
     for v in d.vehicles:
         lines = groups.get(norm_vehicle(v.vehicle_no), [])
         trips = sum(1 for t in d.within(d.trips) if t.vehicle_id == v.id)
-        rows.append([v.wheels, v.vehicle_no, v.model, v.from_whom, d.driver_name(v.driver_id), trips,
+        rows.append([v.wheels, v.vehicle_no, v.model, v.from_whom, v.rider_name or d.driver_name(v.driver_id), trips,
                      r2(sum(x.amount for x in lines))])
     counts = defaultdict(int)
     for v in d.vehicles:
@@ -561,7 +561,7 @@ def vehicle_day(d: Data, day):
         teams = sum(getattr(p, field) for p in active)
         guests = sum(1 for v in own if v.id in on_trip)
         staff = sum(1 for v in own if v.id in with_staff)
-        rows.append({"type": label, "total": len(own), "with_driver": sum(1 for v in own if v.driver_id),
+        rows.append({"type": label, "total": len(own), "with_driver": sum(1 for v in own if v.driver_id or v.rider_name),
                      "teams": teams, "guests": guests, "staff": staff, "free": len(own) - teams - guests - staff,
                      "whole_plan": sum(getattr(p, field) for p in d.plans)})
     # Vehicles of each department (Vehicle Master): how many, and how many are out on that day (trips, demos, staff).

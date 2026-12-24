@@ -618,3 +618,20 @@ def test_vehicle_department_fills_the_expense_and_shows_on_the_dashboard(app):
     table = app.page.locator("table.by-department-vehicles")
     expect(table.locator("tbody tr").first).to_contain_text("Stores")
     expect(table.locator("tfoot")).to_contain_text("Total")
+
+
+def test_vehicle_master_2w_takes_a_typed_name(app):
+    app.add("drivers", name="Navin")
+    app.go("vehicles")
+    app.page.get_by_role("button", name="+ Add vehicle").click()
+    app.field("Type").select_option("2W")
+    expect(app.page.locator("dialog").get_by_text("Driver", exact=True)).to_have_count(0)
+    app.field("Vehicle no.").fill("MH21AA5001")
+    app.field("Name").fill("Ravi Patil")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog.modal")).to_have_count(0)
+    expect(app.row("MH21AA5001").locator("td[data-label='Driver']")).to_have_text("Ravi Patil")
+    app.page.get_by_role("button", name="+ Add vehicle").click()
+    app.field("Type").select_option("4W")
+    expect(app.page.locator("dialog").get_by_text("Name", exact=True)).to_have_count(0)
+    expect(app.field("Driver")).to_be_visible()

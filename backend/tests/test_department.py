@@ -130,3 +130,15 @@ def test_import_gives_an_expense_its_vehicles_department(client):
     assert result["saved"], result
     assert sorted(x["department"] for x in client.get("/api/expenses").json()) == ["Garden", "Stores"]
     assert client.get("/api/vehicles").json()[0]["department"] == "Stores"
+
+
+def test_a_2w_has_a_typed_name_and_a_4w_a_driver(client):
+    driver = add(client, "drivers", name="Navin")
+    bike = add(client, "vehicles", vehicle_no="MH21AA4001", wheels="2W", rider_name="  Ravi   Patil ", driver_id=driver["id"])
+    assert (bike["rider_name"], bike["driver_id"]) == ("Ravi Patil", None)  # a 2W: anyone's name, no Drivers Master driver
+    car = add(client, "vehicles", vehicle_no="MH21AA4002", wheels="4W", rider_name="Someone", driver_id=driver["id"])
+    assert (car["rider_name"], car["driver_id"]) == ("", driver["id"])
+    body = {k: v for k, v in bike.items() if k != "id"} | {"wheels": "4W"}
+    assert client.put(f"/api/vehicles/{bike['id']}", json=body).json()["rider_name"] == ""  # now a 4W: the name goes
+    rows = {r[1]: r for r in tables(client, "vehicle-master")[0]["rows"]}
+    assert rows["MH21AA4002"][4] == "Navin"

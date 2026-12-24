@@ -173,7 +173,8 @@ export const SCREENS = {
       { name: 'vehicle_no', label: 'Vehicle no.', required: true },
       { name: 'model', label: 'Model', suggest: true },
       { name: 'from_whom', label: 'From whom', suggest: true },
-      { name: 'driver_id', label: 'Driver', type: 'driver' },
+      { name: 'driver_id', label: 'Driver', short: 'Driver / Name', type: 'driver' }, // a 4W: from the Drivers Master
+      { name: 'rider_name', label: 'Name', suggest: true, list: false, hint: 'Anyone who uses this 2W; type the name.' },
       { name: 'department', label: 'Allocated to department', short: 'Department', type: 'department', filter: true,
         hint: 'Optional. Its expenses take this department.' },
       { name: 'remarks', label: 'Remarks' },
