@@ -61,7 +61,8 @@ SHEETS = {
     "Vehicles": (VehicleBase, Vehicle, {}, [
         col("Type", "wheels", ["4W", "2W"], True), col("Vehicle no.", "vehicle_no", required=True, example="MH21BQ5859"),
         col("Model", "model"), col("From whom", "from_whom"),
-        col("Driver", "driver_id", example="A name from the Drivers sheet"), col("Remarks", "remarks")]),
+        col("Driver", "driver_id", example="A name from the Drivers sheet"), col("Remarks", "remarks"),
+        col("Department", "department", example="ACCOUNTS DEPTT")]),
     "Advances and POs": (MoneyEntryBase, MoneyEntry, {}, [
         col("Date", "date", "date", True, "05-12-2026"), col("Type", "kind", ["Advance", "PO"], True),
         col("Amount", "amount", "number", True, "50000"), col("PO no.", "po_no"), col("Note", "note")]),
@@ -282,7 +283,10 @@ class Template:
             problems.append(duplicate)
             saved = None
         if saved and not problems:
-            if table in (Expense, ActionPlan) and saved.department:  # a new department joins the master
+            if table is Expense and not saved.department and self.vehicles.get(norm_vehicle(saved.vehicle_no)):
+                vehicle = self.session.get(Vehicle, self.vehicles[norm_vehicle(saved.vehicle_no)])
+                saved.department = vehicle.department if vehicle else ""  # the vehicle's department
+            if table in (Expense, ActionPlan, Vehicle) and saved.department:  # a new department joins the master
                 saved.department = contacts.add_department(self.session, saved.department)
             self.session.add(saved)
             self.session.flush()

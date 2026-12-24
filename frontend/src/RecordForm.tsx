@@ -176,6 +176,12 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       if ('vehicle_no' in next && 'wheels' in next) {
         const listed = (no: unknown) => allVehicles.find((v) => plain(v.vehicle_no) === plain(no))
         if (name === 'vehicle_no' && listed(value)) next.wheels = listed(value)!.wheels
+        // the vehicle's department, into an empty Department box (or one this form filled in itself)
+        if (name === 'vehicle_no' && 'department' in next && listed(value)?.department
+          && (!old.department || old.department === auto.current.department)) {
+          next.department = listed(value)!.department
+          auto.current.department = String(next.department)
+        }
         if (name === 'wheels' && value && listed(old.vehicle_no) && listed(old.vehicle_no)!.wheels !== value) next.vehicle_no = ''
       }
       if (name === 'vehicle_id' && 'rented_from' in next && !old.rented_from) {

@@ -84,7 +84,8 @@ def init_db():
             connection.exec_driver_sql("ALTER TABLE expense ADD COLUMN trip_id INTEGER REFERENCES vehicle_register(id)")
         vehicle = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle)")}
         for column, kind in (("tank_litres", "FLOAT"), ("start_fuel", "FLOAT"), ("fuel_start_date", "DATE"),
-                             ("expected_kmpl", "FLOAT"), ("no_fuel_tracking", "BOOLEAN NOT NULL DEFAULT 0")):
+                             ("expected_kmpl", "FLOAT"), ("no_fuel_tracking", "BOOLEAN NOT NULL DEFAULT 0"),
+                             ("department", "VARCHAR NOT NULL DEFAULT ''")):
             if column not in vehicle:
                 connection.exec_driver_sql(f"ALTER TABLE vehicle ADD COLUMN {column} {kind}")
         register = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(vehicle_register)")}

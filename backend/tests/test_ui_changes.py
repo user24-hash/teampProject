@@ -592,3 +592,29 @@ def test_po_view_numbers_lines_across_headers(app):
     expect(lines).to_have_count(2)
     expect(lines.nth(0).locator("td").first).to_have_text("1")
     expect(lines.nth(1).locator("td").first).to_have_text("2")  # numbers follow what is shown
+
+
+def test_vehicle_department_fills_the_expense_and_shows_on_the_dashboard(app):
+    for name in ("Stores", "Garden"):
+        app.add("departments", name=name)
+    app.go("vehicles")
+    app.page.get_by_role("button", name="+ Add vehicle").click()
+    app.field("Vehicle no.").fill("MH21AA3001")
+    app.field("Allocated to department").select_option("Stores")
+    app.page.get_by_role("button", name="Save").click()
+    expect(app.page.locator("dialog.modal")).to_have_count(0)
+    expect(app.row("MH21AA3001").locator("td[data-label='Allocated to department']")).to_have_text("Stores")
+    app.go("expenses")
+    app.page.get_by_role("button", name="+ Add expense").click()
+    app.field("Header").select_option("Parking")
+    app.field("Vehicle no.").click()
+    app.page.get_by_role("option", name=re.compile("^MH21AA3001")).first.click()
+    expect(app.field("Department")).to_have_value("Stores")  # from the vehicle
+    app.field("Department").select_option("Garden")  # what is chosen by hand stays
+    app.field("Vehicle no.").click()
+    app.page.get_by_role("option", name=re.compile("^MH21AA3001")).first.click()
+    expect(app.field("Department")).to_have_value("Garden")
+    app.go("summary")
+    table = app.page.locator("table.by-department-vehicles")
+    expect(table.locator("tbody tr").first).to_contain_text("Stores")
+    expect(table.locator("tfoot")).to_contain_text("Total")

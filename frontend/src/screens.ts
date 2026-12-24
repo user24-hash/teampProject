@@ -174,6 +174,8 @@ export const SCREENS = {
       { name: 'model', label: 'Model', suggest: true },
       { name: 'from_whom', label: 'From whom', suggest: true },
       { name: 'driver_id', label: 'Driver', type: 'driver' },
+      { name: 'department', label: 'Allocated to department', short: 'Department', type: 'department', filter: true,
+        hint: 'Optional. Its expenses take this department.' },
       { name: 'remarks', label: 'Remarks' },
       { name: 'tank_litres', label: 'Tank size (L)', type: 'number', list: false },
       { name: 'start_fuel', label: 'Fuel at start (approx L)', type: 'number', list: false },

@@ -66,6 +66,7 @@ class VehicleBase(Input):
     from_whom: str = ""
     driver_id: Optional[int] = Field(default=None, foreign_key="driver.id")
     remarks: str = ""
+    department: str = ""  # allocated to (Department Master); its expenses take this department
     # Fuel tracking starts on fuel_start_date, with about start_fuel litres in the tank. Blank: not tracked.
     tank_litres: Optional[float] = Field(default=None, gt=0, le=MOST)
     start_fuel: Optional[float] = Field(default=None, ge=0, le=MOST)
@@ -75,6 +76,7 @@ class VehicleBase(Input):
 
     _wheels = field_validator("wheels")(lambda v: _one_of(v, ["2W", "4W"]))
     _no = field_validator("vehicle_no")(lambda v: _required(norm_vehicle(v)))
+    _dept = field_validator("department")(lambda v: " ".join((v or "").split()))
 
 
 class Vehicle(VehicleBase, table=True):

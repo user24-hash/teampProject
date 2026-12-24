@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from db import get_session
-from models import ActionPlan, DemoSession, Department, Driver, Expense, GuestTrip
+from models import ActionPlan, DemoSession, Department, Driver, Expense, GuestTrip, Vehicle
 
 router = APIRouter(prefix="/api")
 
@@ -69,7 +69,7 @@ def check_department_change(session: Session, row, item):
     if any(_key(d.name) == _key(item.name) and (not row or d.id != row.id) for d in session.exec(select(Department)).all()):
         raise HTTPException(409, "This department already exists.")
     if row and item.name != row.name:
-        for table in (Expense, ActionPlan):
+        for table in (Expense, ActionPlan, Vehicle):
             for line in session.exec(select(table).where(table.department != "")).all():
                 if _key(line.department) == _key(row.name):
                     line.department = item.name

@@ -104,3 +104,29 @@ def test_spend_by_department_and_its_headers(client):
     book = openpyxl.load_workbook(io.BytesIO(client.get("/api/reports/spend-by-department.xlsx").content))
     assert "Department" in [c.value for row in book.active.iter_rows(max_row=3) for c in row]
     assert tables(client, "expenses")[0]["columns"][-1] == "Department"
+
+
+def test_vehicle_allocated_to_a_department(client):
+    dept = add(client, "departments", name="Accounts Deptt")
+    car = add(client, "vehicles", vehicle_no="MH21AA1001", wheels="4W", department="accounts  deptt")
+    assert car["department"] == "Accounts Deptt"  # the master's spelling
+    bad = client.post("/api/vehicles", json={"vehicle_no": "MH21AA1002", "department": "Nowhere"})
+    assert bad.status_code == 422 and "not in the Department Master" in bad.text
+    add(client, "vehicles", vehicle_no="MH21AA1003", wheels="2W")  # no department: allowed
+    client.put(f"/api/departments/{dept['id']}", json={"name": "ACCOUNTS", "active": True})
+    assert next(v for v in client.get("/api/vehicles").json() if v["id"] == car["id"])["department"] == "ACCOUNTS"
+    gone = client.delete(f"/api/departments/{dept['id']}")
+    assert gone.status_code == 409 and "1 vehicle(s)" in gone.text
+    rows = client.get("/api/summary").json()["vehicle_day"]["departments"]
+    assert rows == [["ACCOUNTS", 1, 0, 1, 0, 1], ["(not allocated)", 0, 1, 1, 0, 1]]
+
+
+def test_import_gives_an_expense_its_vehicles_department(client):
+    data = filled(Vehicles=[{"Type": "2W", "Vehicle no.": "MH21AA2001", "Department": "Stores"}],
+                  Expenses=[{"Date": "02-12-2026", "Header": "Parking", "Amount": 20, "Vehicle no.": "MH21AA2001"},
+                            {"Date": "02-12-2026", "Header": "Parking", "Amount": 30, "Vehicle no.": "MH21AA2001",
+                             "Department": "Garden"}])
+    result = send(client, data, save=True).json()
+    assert result["saved"], result
+    assert sorted(x["department"] for x in client.get("/api/expenses").json()) == ["Garden", "Stores"]
+    assert client.get("/api/vehicles").json()[0]["department"] == "Stores"
