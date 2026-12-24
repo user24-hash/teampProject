@@ -21,7 +21,7 @@ def test_expense_vehicle_list_follows_type_searches_and_registers(app):
     app.page.get_by_role("button", name=re.compile("Register “MH09ZZ9999”")).click()
     form = app.page.get_by_role("dialog", name="Add vehicle")
     expect(form.get_by_label("Vehicle no.")).to_have_value("MH09ZZ9999")
-    expect(form.get_by_label("Type")).to_have_value("2W")
+    expect(form.locator("label", has=app.page.locator("span", has_text="Type")).locator("select")).to_have_value("2W")
     form.get_by_role("button", name="Save").click()
     expect(app.page.get_by_role("dialog", name="Add vehicle")).to_have_count(0)
     expect(app.field("Vehicle no.")).to_have_value(re.compile("^MH09ZZ9999"))  # chosen in the expense form
