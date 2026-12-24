@@ -166,7 +166,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       if (name === 'category' && !unitOf(value)) next.qty = ''
       if (screen.endpoint === 'vehicles' && name === 'wheels') {  // only one kind of driver
         if (value === '2W') next.driver_id = ''
-        else next.rider_name = ''
+        else next.rider_name = next.rider_phone = ''
       }
       if (name === 'category' && 'full_tank' in next && !FUEL.includes(String(value))) next.full_tank = false
       // Where there is a Type box (Vehicle Register), it and the vehicle list agree.
@@ -363,7 +363,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
             && (f.type !== 'trip' || Boolean(listedNo))
             && (screen.endpoint !== 'vehicle-register' || f.name !== 'driver_id' || values.wheels === '4W')
             // Vehicle Master: a 4W has a driver from the Drivers Master, a 2W a typed Name
-            && (screen.endpoint !== 'vehicles' || (f.name === 'driver_id' ? values.wheels !== '2W' : f.name !== 'rider_name' || values.wheels === '2W'))).map((f) => (
+            && (screen.endpoint !== 'vehicles' || (f.name === 'driver_id' ? values.wheels !== '2W' : !['rider_name', 'rider_phone'].includes(f.name) || values.wheels === '2W'))).map((f) => (
             <label key={f.name} className={f.type === 'bool' ? 'check' : ''}>
               <span>{f.label}{screen.endpoint === 'expenses' && f.name === 'qty' && ` (${unitOf(values.category)})`}
                 {(f.required || f.name === 'opening_fuel' || (f.name === 'closing_fuel' && back)

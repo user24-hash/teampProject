@@ -16,6 +16,7 @@ SOURCES = [
     (Driver, "name", "phone"),
     (GuestTrip, "guest_name", "guest_phone"),
     (DemoSession, "team_person", "team_phone"),
+    (Vehicle, "rider_name", "rider_phone"),
 ]
 
 
