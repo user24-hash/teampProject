@@ -185,7 +185,7 @@ def track(vehicle: Vehicle, register, expenses) -> Track | None:
 
     # Fuel left, event by event: a reading sets it; otherwise km / average is taken off (only with a real average).
     left = vehicle.start_fuel
-    per_day = defaultdict(lambda: {"trips": [], "used": [], "left": None, "actual": 0.0, "expected": 0.0})
+    per_day = defaultdict(lambda: {"trips": [], "used": [], "left": None, "actual": 0.0, "expected": 0.0, "measured": False})
     leg = {}
     for day, kind, x in happened:
         if kind == "fill":
@@ -218,9 +218,11 @@ def track(vehicle: Vehicle, register, expenses) -> Track | None:
             d = per_day[day]
             d["trips"].append(x)
             d["used"].append(used)
-            if measured and expected is not None:
-                d["actual"] += used
+            if expected is not None:  # expected needs only the km; actual needs the fuel readings
                 d["expected"] += expected
+            if measured:
+                d["actual"] += used
+                d["measured"] = True
             leg = {}
         per_day[day]["left"] = None if left is None else round(left, 2)
     by_bill_date = defaultdict(list)
@@ -237,7 +239,7 @@ def track(vehicle: Vehicle, register, expenses) -> Track | None:
             "rupees": round(sum(x.amount for x in fills), 2),
             "used": round(sum(d["used"]), 2) if None not in d["used"] else None,
             "left": d["left"] if day in per_day else None,
-            "actual": round(d["actual"], 2) if d["expected"] else None,
+            "actual": round(d["actual"], 2) if d["measured"] else None,
             "expected": round(d["expected"], 2) if d["expected"] else None,
         }
     running = vehicle.start_fuel  # a day with only a bill after the last event keeps the running level
@@ -384,59 +386,119 @@ def vehicles(session: Session = Depends(get_session)):
     return out
 
 
-def km_days(vehicle: Vehicle, register, expenses) -> dict:
-    """For a vehicle whose fuel is not tracked: km per day from the readings, and the fuel bills (no average)."""
-    days = defaultdict(lambda: {"trips": [], "fills": []})
-    for r in sorted((r for r in register if r.vehicle_id == vehicle.id
-                     and r.opening_km is not None and r.closing_km is not None), key=order):
-        days[r.date]["trips"].append(r)
-    for x in fills_of(vehicle, expenses):
-        days[x.date]["fills"].append(x)
-    return {day: {"opening": d["trips"][0].opening_km if d["trips"] else None,
-                  "closing": d["trips"][-1].closing_km if d["trips"] else None,
-                  "km": round(sum(km(r) for r in d["trips"]), 1),
-                  "litres": round(sum(x.qty or 0 for x in d["fills"]), 2),
-                  "rupees": round(sum(x.amount for x in d["fills"]), 2), "used": None, "left": None}
-            for day, d in days.items()}
-
-
 def plain(text) -> str:
     return "".join(str(text or "").split()).upper()
+
+
+def figures(vehicle: Vehicle, register, expenses):
+    """Everything the Dashboard and the report show for one vehicle, from one place.
+    Km run and expected fuel: every trip with km readings, any date (a trip with only an approx km counts as approx).
+    Fuel filled: all the vehicle's fuel bills. Fuel used, average and fuel left: the readings, from the fuel start date.
+    Returns (track or None, legs: one per trip, days: {date: ...}, bills)."""
+    t = track(vehicle, register, expenses)
+    measured = {g["trip"].id: g for g in (t.legs if t else [])}
+    expect = vehicle.expected_kmpl
+    bills = fills_of(vehicle, expenses)
+    legs = []
+    for r in sorted((r for r in register if r.vehicle_id == vehicle.id), key=order):
+        if r.id in measured:
+            legs.append(dict(measured[r.id], approx=False))
+        elif r.opening_km is not None and r.closing_km is not None:
+            legs.append({"trip": r, "km": km(r), "approx": False, "opening": None, "refuels": 0.0, "closing": None,
+                         "actual": None, "expected": round(km(r) / expect, 2) if expect else None, "left": None, "over": False})
+        elif r.approx_km:
+            legs.append({"trip": r, "km": r.approx_km, "approx": True, "opening": None, "refuels": 0.0, "closing": None,
+                         "actual": None, "expected": None, "left": None, "over": False})
+    days = {}
+    blank = lambda: {"opening": None, "closing": None, "km": 0.0, "approx_km": 0.0, "litres": 0.0, "rupees": 0.0,
+                     "used": None, "left": None, "expected": None, "actual": None}
+    for g in legs:
+        r, d = g["trip"], days.setdefault(g["trip"].date, blank())
+        if g["approx"]:
+            d["approx_km"] = round(d["approx_km"] + g["km"], 1)
+            continue
+        d["opening"] = r.opening_km if d["opening"] is None else d["opening"]
+        d["closing"] = r.closing_km
+        d["km"] = round(d["km"] + g["km"], 1)
+        if g["expected"] is not None:
+            d["expected"] = round((d["expected"] or 0) + g["expected"], 2)
+        if g["actual"] is not None:
+            d["actual"] = round((d["actual"] or 0) + g["actual"], 2)
+    for x in bills:
+        d = days.setdefault(x.date, blank())
+        d["litres"] = round(d["litres"] + (x.qty or 0), 2)
+        d["rupees"] = round(d["rupees"] + x.amount, 2)
+    for day, tracked_day in (t.days.items() if t else []):  # fuel used on the day and fuel left at its end
+        if day in days:
+            days[day]["used"], days[day]["left"] = tracked_day["used"], tracked_day["left"]
+    return t, legs, dict(sorted(days.items())), bills
+
+
+def vehicle_row(vehicle: Vehicle, t, legs, days, bills, start=None, end=None) -> dict:
+    """One vehicle over the chosen dates (empty: all). Average and fuel left are always the latest (all time)."""
+    inside = lambda day: (not start or day >= start) and (not end or day <= end)
+    legs = [g for g in legs if inside(g["trip"].date)]
+    bills_in = [x for x in bills if inside(x.date)]
+    litres = round(sum(x.qty or 0 for x in bills_in), 2)
+    rupees = round(sum(x.amount for x in bills_in), 2)
+    # the price of a litre: from the bills in these dates, else from all the vehicle's bills
+    priced = bills_in if litres else bills
+    priced_litres = sum(x.qty or 0 for x in priced)
+    price = sum(x.amount for x in priced) / priced_litres if priced_litres else None
+    c = compare(legs)
+    used_km = sum(g["km"] for g in legs if g.get("actual") is not None)
+    used = sum(g["actual"] for g in legs if g.get("actual") is not None)
+    expected = [g["expected"] for g in legs if g.get("expected") is not None]
+    note = ("fuel not tracked" if not t else "rough average (needs two full tanks)" if t.rough
+            else "fuel left not known yet" if t.fuel_left is None else "")
+    if c["over"]:
+        note = (note + "; " if note else "") + f"used {c['pct']}% more than expected"
+    return {"vehicle_no": vehicle.vehicle_no, "wheels": vehicle.wheels, "model": vehicle.model,
+            "km": round(sum(g["km"] for g in legs if not g["approx"]), 1),
+            "approx_km": round(sum(g["km"] for g in legs if g["approx"]), 1),
+            "litres": litres, "rupees": rupees, "average": t.average if t else None, "rough": bool(t and t.rough),
+            # Rs per km: fuel used on the trips with readings, at the bills' price per litre, over those km
+            "per_km": round(used * price / used_km, 2) if used_km and price else None,
+            "fuel_left": t.fuel_left if t else None, "tracked": t is not None, "expected_kmpl": vehicle.expected_kmpl,
+            "expected_all": round(sum(expected), 2) if expected else None, "compare": c, "note": note}
+
+
+def all_figures(vehicles, register, expenses, start=None, end=None, search: str = ""):
+    """The Dashboard section and the report: every vehicle with trips or tracked fuel, the same figures for both."""
+    inside = lambda day: (not start or day >= start) and (not end or day <= end)
+    out, names = [], []
+    for v in vehicles:
+        t, legs, days, bills = figures(v, register, expenses)
+        if not t and not legs:
+            continue
+        names.append(v.vehicle_no)
+        typed = search.strip()
+        if typed and plain(typed) not in plain(v.vehicle_no) and typed.lower() not in (v.model or "").lower():
+            continue
+        out.append({"row": vehicle_row(v, t, legs, days, bills, start, end), "track": t, "vehicle": v,
+                    "legs": [g for g in legs if inside(g["trip"].date)],
+                    "days": {d: x for d, x in days.items() if inside(d)}})
+    out.sort(key=lambda f: -(f["row"]["km"] + f["row"]["approx_km"]))
+    return out, names
 
 
 @router.get("/summary")
 def summary(start: dt.date | None = None, end: dt.date | None = None, vehicle: str = "",
             session: Session = Depends(get_session)):
-    """The Dashboard section: every vehicle with km readings or tracked fuel. Day by day only when one vehicle matches."""
-    register = session.exec(select(VehicleUse)).all()
-    expenses = session.exec(select(Expense)).all()
-    inside = lambda day: (not start or day >= start) and (not end or day <= end)
-    with_readings = {r.vehicle_id for r in register if r.opening_km is not None}
-    rows, names, found = [], [], []
-    for v in session.exec(select(Vehicle).order_by(Vehicle.id)).all():
-        t = track(v, register, expenses)
-        if not t and v.id not in with_readings:
-            continue
-        names.append(v.vehicle_no)
-        typed = vehicle.strip()
-        if typed and plain(typed) not in plain(v.vehicle_no) and typed.lower() not in (v.model or "").lower():
-            continue
-        days = {d: x for d, x in (t.days if t else km_days(v, register, expenses)).items() if inside(d)}
-        run, litres, rupees = (round(sum(x[k] for x in days.values()), 2) for k in ("km", "litres", "rupees"))
-        note = ("fuel not tracked" if not t else "rough average (needs two full tanks)" if t.rough
-                else "fuel left not known yet" if t.fuel_left is None else "")
-        legs = [g for g in (t.legs if t else []) if inside(g["trip"].date)]
-        rows.append({"vehicle_no": v.vehicle_no, "wheels": v.wheels, "model": v.model, "km": run, "litres": litres,
-                     "rupees": rupees, "average": t.average if t else None, "per_km": round(rupees / run, 2) if run else None,
-                     "fuel_left": t.fuel_left if t else None, "tracked": t is not None, "note": note,
-                     "expected_kmpl": v.expected_kmpl, "compare": compare(legs)})
-        found.append((days, legs))
-    rows_days = sorted(zip(rows, found), key=lambda p: -p[0]["km"])
-    one = len(rows_days) == 1
-    return {"vehicles": [r for r, _ in rows_days], "names": names,
-            "days": [{"date": d.isoformat(), **x} for d, x in sorted(rows_days[0][1][0].items())] if one else [],
-            "trips": [leg_row(g) for g in rows_days[0][1][1]] if one else [],
-            "vehicle": rows_days[0][0]["vehicle_no"] if one else None}
+    """The Dashboard section: every vehicle with trips or tracked fuel. Day by day and trips when one vehicle matches."""
+    found, names = all_figures(session.exec(select(Vehicle).order_by(Vehicle.id)).all(), session.exec(select(VehicleUse)).all(),
+                               session.exec(select(Expense)).all(), start, end, vehicle)
+    rows = [f["row"] for f in found]
+    one = found[0] if len(found) == 1 else None
+    every_leg = [g for f in found for g in f["legs"]]
+    expected = [r["expected_all"] for r in rows if r["expected_all"] is not None]
+    totals = {"km": round(sum(r["km"] for r in rows), 1), "approx_km": round(sum(r["approx_km"] for r in rows), 1),
+              "litres": round(sum(r["litres"] for r in rows), 2), "rupees": round(sum(r["rupees"] for r in rows), 2),
+              "expected_all": round(sum(expected), 2) if expected else None, "compare": compare(every_leg)}
+    return {"vehicles": rows, "names": names, "totals": totals,
+            "days": [{"date": d.isoformat(), **x} for d, x in one["days"].items()] if one else [],
+            "trips": [leg_row(g) for g in one["legs"]] if one else [],
+            "vehicle": one["row"]["vehicle_no"] if one else None}
 
 
 def leg_row(g) -> dict:
@@ -445,8 +507,8 @@ def leg_row(g) -> dict:
     diff = round(g["actual"] - g["expected"], 2) if g.get("actual") is not None and g.get("expected") is not None else None
     return {"id": r.id, "date": r.date.isoformat(), "time": r.time_out.strftime("%I:%M %p") if r.time_out else "",
             "person": r.person_name, "opening_km": r.opening_km, "closing_km": r.closing_km, "km": g["km"],
-            "opening_fuel": g.get("opening"), "refuels": g.get("refuels", 0), "closing_fuel": g.get("closing"),
-            "actual": g.get("actual"), "expected": g.get("expected"), "diff": diff,
+            "approx": g.get("approx", False), "opening_fuel": g.get("opening"), "refuels": g.get("refuels", 0),
+            "closing_fuel": g.get("closing"), "actual": g.get("actual"), "expected": g.get("expected"), "diff": diff,
             "pct": round(100 * diff / g["expected"]) if diff is not None and g["expected"] else None, "over": g.get("over", False)}
 
 
@@ -484,5 +546,6 @@ def trip_totals(session: Session = Depends(get_session)):
         for g in (t.legs if t else []):
             r = g["trip"]
             line = out.setdefault(r.id, {"litres": 0.0, "rupees": 0.0, "count": 0, "label": f"{r.date:%d-%m} · {r.person_name}"})
-            line.update({"actual": g.get("actual"), "expected": g.get("expected"), "over": g.get("over", False)})
+            line.update({"actual": g.get("actual"), "expected": g.get("expected"), "over": g.get("over", False),
+                         "expected_kmpl": v.expected_kmpl})
     return out

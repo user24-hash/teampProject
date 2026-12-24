@@ -65,7 +65,8 @@ def test_dashboard_vehicle_km_and_fuel_with_search_and_dates(app):
     expect(box).to_contain_text("Search one vehicle to see its day by day figures.")
     box.get_by_label("Search vehicle").fill("bolero")
     expect(rows).to_have_count(1)
-    expect(box.locator("h2")).to_have_text("Day by day: MH21AB2222")
+    expect(box.locator("h2").first).to_have_text("Day by day: MH21AB2222")
+    expect(box.locator("h2").nth(1)).to_have_text("Trips: MH21AB2222")  # untracked vehicles have their trips too
     expect(box.locator("table.km-days tbody tr")).to_have_count(2)
     box.locator("label", has_text="From").locator("input[type=text]").fill("02-12-2026")
     expect(box.locator("table.km-days tbody tr")).to_have_count(1)
@@ -175,20 +176,27 @@ def test_bike_first_trip_set_up_refuels_and_expected_against_actual(app):
     app.row("Ravi").get_by_role("button", name="Edit").click()
     app.field("Closing km").fill("12120")
     app.field("Closing fuel (L)").fill("0.5")
-    box = app.page.locator("p.fuel-compare")
-    expect(box).to_contain_text("120 km · used 3.2 L (opening 1 + refuels 2.7 − closing 0.5) · expected 2.67 L (45 km/L) · +0.53 L (+20%)")
+    box = app.page.locator("div.fuel-compare")
+    expect(box).to_contain_text("Km run: 12120 − 12000 = 120 km")
+    expect(box).to_contain_text("Fuel used: 1 + 2.7 − 0.5 = 3.2 L")
+    expect(box).to_contain_text("Expected fuel: 120 ÷ 45 = 2.67 L")
+    expect(box).to_contain_text("Difference: 3.2 − 2.67 = 0.53 L more (20%)")
     expect(box).to_have_class(re.compile("bad"))
     app.field("Return time").fill("13:00")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog.modal")).to_have_count(0)
-    assert any("Save and mark the vehicle returned?" in d and "used 3.2 L" in d for d in app.dialogs)
-    expect(app.row("Ravi").locator("td[data-label='Used / expected (L)']")).to_have_text("3.2 / 2.67")
+    assert any("Save and mark the vehicle returned?" in d and "Fuel used: 1 + 2.7 − 0.5 = 3.2 L" in d for d in app.dialogs)
+    summary = app.row("Ravi").locator("td[data-label='Fuel on this trip']")
+    expect(summary).to_contain_text("Km run: 12120 − 12000 = 120 km")
+    expect(summary).to_contain_text("Fuel used: 1 + 2.7 − 0.5 = 3.2 L")
+    expect(summary).to_contain_text("Expected fuel: 120 ÷ 45 = 2.67 L")
+    expect(summary).to_contain_text("Difference: 3.2 − 2.67 = 0.53 L more (20%)")
     app.go("summary")
     section = app.page.locator(".vehicle-km-fuel")
     section.get_by_label("Search vehicle").fill("activa")
     trip = section.locator("table.km-trips tbody tr")
     expect(trip).to_have_count(1)
-    expect(trip.locator("td[data-label='Difference']")).to_have_text("+0.53 L (+20%)")
+    expect(trip.locator("td[data-label='Fuel on this trip']")).to_contain_text("Difference: 3.2 − 2.67 = 0.53 L more (20%)")
 
 
 def test_edit_of_a_trip_whose_vehicle_is_not_set_up_asks_the_set_up(app):
@@ -207,10 +215,28 @@ def test_edit_of_a_trip_whose_vehicle_is_not_set_up_asks_the_set_up(app):
     expect(app.page.locator("dialog.modal")).to_be_visible()  # tank and expected average are still empty
     setup.locator("label", has_text="Tank size (L)").locator("input").fill("5")
     setup.locator("label", has_text="Expected average (km/L)").locator("input").fill("50")
-    expect(app.page.locator("p.fuel-compare")).to_contain_text("40 km · used 1 L")
+    expect(app.page.locator("div.fuel-compare")).to_contain_text("Km run: 5040 − 5000 = 40 km")
+    expect(app.page.locator("div.fuel-compare")).to_contain_text("Fuel used: 2 − 1 = 1 L")
     app.page.get_by_role("button", name="Save").click()
     expect(app.page.locator("dialog.modal")).to_have_count(0)
     v = next(x for x in app.get("vehicles") if x["vehicle_no"] == "MH213558")
     assert (v["tank_litres"], v["expected_kmpl"], v["start_fuel"], v["fuel_start_date"]) == (5, 50, 2, "2026-12-11")
     assert len(app.get("vehicle-register")) == 1
-    expect(app.row("VARUN PATIL").locator("td[data-label='Used / expected (L)']")).to_have_text("1 / 0.8")
+    expect(app.row("VARUN PATIL").locator("td[data-label='Fuel on this trip']")).to_contain_text("Fuel used: 2 − 1 = 1 L")
+    expect(app.row("VARUN PATIL").locator("td[data-label='Fuel on this trip']")).to_contain_text("Expected fuel: 40 ÷ 50 = 0.8 L")
+
+
+
+def test_without_fuel_readings_only_the_expected_fuel_is_shown(app):
+    car = app.add("vehicles", vehicle_no="MH21AB8888", tank_litres=40, expected_kmpl=12, start_fuel=20, fuel_start_date="2026-12-10")
+    old = app.add("vehicle-register", date="2026-12-05", person_name="Before", vehicle_id=car["id"],
+                  time_out="09:00", time_in="10:00")  # before fuel tracking started: km only
+    app.go("register")
+    app.row("Before").get_by_role("button", name="Edit").click()
+    expect(app.page.locator("dialog").get_by_text("Opening fuel (L)")).to_have_count(0)
+    app.field("Opening km").fill("1000")
+    app.field("Closing km").fill("1120")
+    box = app.page.locator("div.fuel-compare")
+    expect(box).to_contain_text("Km run: 1120 − 1000 = 120 km")
+    expect(box).to_contain_text("Expected fuel: 120 ÷ 12 = 10 L")
+    expect(box).not_to_contain_text("Fuel used:")

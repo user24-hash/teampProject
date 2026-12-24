@@ -328,3 +328,11 @@ button.card.link { font: inherit; cursor: pointer; text-align: center; color: in
 button.card.link:hover { border-color: var(--btn); box-shadow: 0 1px 6px rgba(0,0,0,.08); }
 button.card.link small { text-decoration: underline; }
 button.link { border: 0; background: none; padding: 0; min-height: 0; color: var(--btn); text-decoration: underline; cursor: pointer; font: inherit; }
+.fuel-lines { font-size: 12px; line-height: 1.35; white-space: nowrap; }
+.fuel-compare { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; }
+/* Drag-to-scroll (dragScroll.ts): grab cursor where a table can be dragged sideways; controls keep their own cursor. */
+.drag-scroll { cursor: grab; }
+.drag-scroll :is(button, a, input, select, textarea, label, [role="button"]) { cursor: pointer; }
+.drag-scroll :is(input[type=text], input[type=search], input[type=number], textarea) { cursor: text; }
+.drag-scrolling, .drag-scrolling * { cursor: grabbing !important; user-select: none; }
+.table-wrap, .month-grid { overscroll-behavior-x: contain; } /* a swipe at the table's end does not move the page */

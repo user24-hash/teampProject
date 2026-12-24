@@ -46,13 +46,14 @@ def test_the_example_average_and_fuel_left(client):
     got = line(client, v)
     assert (got["average"], got["rough"], got["fuel_left"], got["last_km"]) == (12, False, 10, 12840)
     vehicles, days, trips, periods = tables(client, "vehicle-km-fuel")
-    assert vehicles["rows"] == [["MH12AB1234", "Bolero", 840, 60, 5400, 12, 6.43, 10, "", "", "", "", ""]]
+    # no trip here has fuel readings, so there is no fuel used to price: Rs per km stays blank
+    assert vehicles["rows"] == [["MH12AB1234", "Bolero", 840, "", 60, 5400, 12, "", 10, "", "", "", "", ""]]
     assert [r[0] for r in days["rows"]] == ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]
-    assert days["rows"][3] == ["2026-12-04", "MH12AB1234", 12480, 12600, 120, 0, 0, 10, 30, "", ""]
+    assert days["rows"][3] == ["2026-12-04", "MH12AB1234", 12480, 12600, 120, "", 0, 0, 10, 30, "", ""]
     assert periods["rows"] == [["MH12AB1234", "2026-12-01", "2026-12-03", 480, 40, 12]]
     # The date range keeps the running figures but shows only its days.
     vehicles, days, _, _ = tables(client, "vehicle-km-fuel", "start=2026-12-04&end=2026-12-05")
-    assert vehicles["rows"][0][2:5] == [360, 0, 0] and len(days["rows"]) == 2
+    assert (vehicles["rows"][0][2], vehicles["rows"][0][4], vehicles["rows"][0][5]) == (360, 0, 0) and len(days["rows"]) == 2
 
 
 def test_rough_average_before_two_full_fills_and_part_fills_count(client):
@@ -81,7 +82,8 @@ def test_untracked_vehicle_and_fuel_before_the_start_date(client):
     trip(client, v, "2026-12-10", 900, 1000)
     fill(client, "2026-12-11", 10, full=True)
     assert line(client, v)["average"] == 10
-    assert [r[0] for r in tables(client, "vehicle-km-fuel")[0]["rows"]] == ["MH12AB1234"]  # only tracked vehicles
+    # the same vehicles as the Dashboard: every vehicle with trips (km before the fuel start date count too)
+    assert [(r[0], r[2]) for r in tables(client, "vehicle-km-fuel")[0]["rows"]] == [("MH12AB1234", 1000), ("MH01X1", 50)]
 
 
 def test_meter_rules_and_km_run(client):
@@ -155,7 +157,7 @@ def test_dashboard_summary_all_vehicles_search_and_range(client):
     assert got["names"] == ["MH12AB1234", "MH01X1"]
     tracked, other = got["vehicles"]
     report = tables(client, "vehicle-km-fuel")[0]["rows"][0]
-    assert [tracked[k] for k in ("km", "litres", "rupees", "average", "per_km", "fuel_left")] == report[2:8]
+    assert [tracked[k] for k in ("km", "litres", "rupees", "average", "fuel_left")] == [report[i] for i in (2, 4, 5, 6, 8)]
     assert (other["km"], other["average"], other["fuel_left"], other["note"]) == (50, None, None, "fuel not tracked")
     one = client.get("/api/fuel/summary?vehicle=mh 12 ab").json()
     assert one["vehicle"] == "MH12AB1234" and [d["date"] for d in one["days"]] == ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]
@@ -179,7 +181,7 @@ def test_fuel_left_read_after_each_trip_gives_the_average(client):
     got = line(client, v)
     assert (got["average"], got["rough"], got["fuel_left"]) == (12, False, 20)  # 360 km / 30 L
     _, days, _, periods = tables(client, "vehicle-km-fuel")
-    assert [(r[0], r[7], r[8]) for r in days["rows"]] == [("2026-12-01", 10, 10), ("2026-12-02", 20, 20)]
+    assert [(r[0], r[8], r[9]) for r in days["rows"]] == [("2026-12-01", 10, 10), ("2026-12-02", 20, 20)]
     assert periods["rows"] == [["MH12AB1234", "2026-12-01", "2026-12-01", 120, 10, 12],
                                ["MH12AB1234", "2026-12-02", "2026-12-02", 240, 20, 12]]
     # A trip with no reading in between: its km counts in the next stretch, and fuel left falls by km / average.
@@ -241,7 +243,7 @@ def test_fuel_bill_linked_to_its_trip_counts_inside_it(client):
     assert [r[2] for r in tables(client, "checks")[0]["rows"] if "not linked" in r[2]] == []
     totals = client.get("/api/fuel/trip-totals").json()
     assert totals[str(night["id"])] == {"litres": 20, "rupees": 1800, "count": 1, "label": "01-12 · Raju",
-                                        "actual": 24, "expected": None, "over": False}
+                                        "actual": 24, "expected": None, "over": False, "expected_kmpl": None}
     choices = client.get("/api/fuel/trips?vehicle_no=mh12ab1234&date=2026-12-02").json()
     assert [c["id"] for c in choices] == [night["id"]] and choices[0]["label"].startswith("01-12-2026 · 10:00 PM · Raju")
 
@@ -346,3 +348,43 @@ def test_editing_a_trip_of_a_vehicle_not_set_up_sets_it_up(client):
     assert (v["start_fuel"], v["fuel_start_date"], v["expected_kmpl"]) == (2, "2026-12-11", 45)
     got = client.get("/api/fuel/summary?vehicle=MH21XY5555").json()["trips"][0]
     assert (got["actual"], got["expected"]) == (0.8, 0.67)
+
+
+def test_km_and_expected_count_for_trips_before_the_fuel_start(client):
+    bike = add(client, "vehicles", vehicle_no="MH21A1765", wheels="2W", model="CD DLX")
+    early = add(client, "vehicle-register", date="2026-12-19", person_name="Raju", vehicle_id=bike["id"], opening_km=100,
+                closing_km=130, time_out="17:00", time_in="18:00")  # before the bike was set up
+    client.put(f"/api/vehicles/{bike['id']}", json={"wheels": "2W", "vehicle_no": "MH21A1765", "model": "CD DLX",
+                                                   "tank_litres": 8, "expected_kmpl": 6, "start_fuel": 2,
+                                                   "fuel_start_date": "2026-12-21"})
+    got = client.get("/api/fuel/summary?vehicle=MH21A1765").json()
+    row = got["vehicles"][0]
+    assert (row["km"], row["expected_all"], row["compare"]["actual"]) == (30, 5, None)  # 30 km / 6 km/L, no fuel used
+    assert [(t["km"], t["expected"], t["actual"]) for t in got["trips"]] == [(30, 5, None)]
+    assert got["days"][0]["km"] == 30 and got["days"][0]["expected"] == 5
+    assert early["approx_km"] == 30
+
+
+
+def test_dashboard_report_and_bills_agree_one_calculation(client):
+    """The audit: fuel filled is every fuel bill (also before the fuel start), approx km counts as approx,
+    Rs per km prices only the fuel used on trips with readings, and the report shows what the Dashboard shows."""
+    car = vehicle(client, tank_litres=40, expected_kmpl=10, start_fuel=20, fuel_start_date="2026-12-10")
+    fill(client, "2026-12-01", 50)  # before the fuel start: still fuel filled for this vehicle
+    trip(client, car, "2026-12-02", 0, 300)  # km before the start: counted, expected 30 L, no fuel used
+    reading(client, car, "2026-12-10", 300, 400, 10, 20)  # 10 L used for 100 km
+    plain = add(client, "vehicles", vehicle_no="MH01X1")
+    add(client, "vehicle-register", date="2026-12-11", person_name="Approx", vehicle_id=plain["id"], approx_km=20,
+        time_out="09:00", time_in="10:00")  # an untracked vehicle with an approx km only
+    got = client.get("/api/fuel/summary").json()
+    car_row = next(r for r in got["vehicles"] if r["vehicle_no"] == "MH12AB1234")
+    assert (car_row["km"], car_row["litres"], car_row["rupees"]) == (400, 50, 4500)
+    assert (car_row["expected_all"], car_row["compare"]["actual"], car_row["compare"]["expected"]) == (40, 10, 10)
+    assert car_row["per_km"] == 9  # 10 L used at Rs 90 a litre, over 100 km
+    other = next(r for r in got["vehicles"] if r["vehicle_no"] == "MH01X1")
+    assert (other["km"], other["approx_km"], other["expected_all"]) == (0, 20, None)
+    assert (got["totals"]["km"], got["totals"]["approx_km"], got["totals"]["litres"]) == (400, 20, 50)
+    report = {r[0]: r for r in tables(client, "vehicle-km-fuel")[0]["rows"]}
+    for row in got["vehicles"]:
+        r = report[row["vehicle_no"]]
+        assert (r[2], r[3] or 0, r[4], r[5]) == (row["km"], row["approx_km"], row["litres"], row["rupees"])

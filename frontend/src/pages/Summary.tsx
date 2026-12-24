@@ -6,6 +6,7 @@ import { LanguageSwitch } from '../MessageDialog'
 import { clock, Lang, longDate } from '../messages'
 import { STATUSES } from './Attendance'
 import { Card } from './Money'
+import { FUEL_RULE, fuelLines } from '../fuelSummary'
 
 /** Labelled bars: every value is written beside its bar, so the chart is also the table. */
 function Bars({ title, rows }: { title: string; rows: [string, number][] }) {
@@ -80,7 +81,8 @@ function VehicleKmFuel() {
   const [find, setFind] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [data, setData] = useState<{ vehicles: Row[]; names: string[]; days: Row[]; trips: Row[]; vehicle: string | null } | null>(null)
+  const [data, setData] = useState<{ vehicles: Row[]; names: string[]; days: Row[]; trips: Row[]; vehicle: string | null
+    totals: Row } | null>(null)
   const [error, setError] = useState('')
   const query = new URLSearchParams(Object.entries({ start: from, end: to, vehicle: find.trim() }).filter(([, v]) => v)).toString()
   useEffect(() => {
@@ -91,7 +93,8 @@ function VehicleKmFuel() {
     return () => { latest = false }
   }, [query])
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '' : v.toLocaleString('en-IN'))
-  const add = (k: string) => (data?.vehicles ?? []).reduce((total, r) => total + (r[k] || 0), 0)
+  // km read off the meter, and "+ ≈20" for trips with only an approx km (no readings)
+  const kmText = (k: number, approx?: number) => `${num(k)}${approx ? ` + ≈${num(approx)}` : ''}`
   return (
     <div className="vehicle-km-fuel">
       <h3>Vehicle km and fuel</h3>
@@ -112,8 +115,8 @@ function VehicleKmFuel() {
             <table className="log km-vehicles">
               <thead>
                 <tr><th>Vehicle no.</th><th>Model</th><th className="num">Km run</th><th className="num">Fuel filled (L)</th>
-                  <th className="num">Fuel ₹</th><th className="num">Average km/L (approx)</th><th className="num">₹ per km</th>
-                  <th className="num">Fuel left (approx L)</th><th className="num">Expected km/L</th>
+                  <th className="num">Fuel ₹</th><th className="num">Average km/L (approx, all time)</th><th className="num">₹ per km</th>
+                  <th className="num">Fuel left now (approx L)</th><th className="num">Expected km/L</th>
                   <th className="num">Expected fuel (L)</th><th className="num">Actual used (approx L)</th>
                   <th className="num">Difference</th><th>Note</th></tr>
               </thead>
@@ -121,23 +124,25 @@ function VehicleKmFuel() {
                 {data.vehicles.map((r) => (
                   <tr key={r.vehicle_no}>
                     <td data-label="Vehicle no.">{r.vehicle_no}</td><td data-label="Model">{r.model}</td>
-                    <td data-label="Km run" className="num">{num(r.km)}</td>
+                    <td data-label="Km run" className="num">{kmText(r.km, r.approx_km)}</td>
                     <td data-label="Fuel filled (L)" className="num">{num(r.litres)}</td>
                     <td data-label="Fuel ₹" className="num">{num(r.rupees)}</td>
-                    <td data-label="Average km/L (approx)" className="num">{num(r.average)}</td>
+                    <td data-label="Average km/L (approx, all time)" className="num">{num(r.average)}</td>
                     <td data-label="₹ per km" className="num">{num(r.per_km)}</td>
-                    <td data-label="Fuel left (approx L)" className="num">{num(r.fuel_left)}</td>
+                    <td data-label="Fuel left now (approx L)" className="num">{num(r.fuel_left)}</td>
                     <td data-label="Expected km/L" className="num">{num(r.expected_kmpl)}</td>
-                    <td data-label="Expected fuel (L)" className="num">{num(r.compare?.expected)}</td>
+                    <td data-label="Expected fuel (L)" className="num">{num(r.expected_all)}</td>
                     <td data-label="Actual used (approx L)" className="num">{num(r.compare?.actual)}</td>
                     <td data-label="Difference" className={`num ${r.compare?.over ? 'bad' : ''}`}>{difference(r.compare)}</td>
                     <td data-label="Note" className="muted">{r.note}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={2}>Total</td><td className="num">{num(Math.round(add('km') * 10) / 10)}</td>
-                <td className="num">{num(Math.round(add('litres') * 100) / 100)}</td><td className="num">{num(Math.round(add('rupees')))}</td>
-                <td colSpan={8} /></tr></tfoot>
+              <tfoot><tr><td colSpan={2}>Total</td><td className="num">{kmText(data.totals.km, data.totals.approx_km)}</td>
+                <td className="num">{num(data.totals.litres)}</td><td className="num">{num(data.totals.rupees)}</td>
+                <td colSpan={4} /><td className="num">{num(data.totals.expected_all)}</td>
+                <td className="num">{num(data.totals.compare?.actual)}</td>
+                <td className={`num ${data.totals.compare?.over ? 'bad' : ''}`}>{difference(data.totals.compare)}</td><td /></tr></tfoot>
             </table>
           </div>
         )}
@@ -164,7 +169,7 @@ function VehicleKmFuel() {
                         <td data-label="Date">{showDate(d.date)}</td>
                         <td data-label="Opening km" className="num">{num(d.opening)}</td>
                         <td data-label="Closing km" className="num">{num(d.closing)}</td>
-                        <td data-label="Km run" className="num">{num(d.km)}</td>
+                        <td data-label="Km run" className="num">{kmText(d.km, d.approx_km)}</td>
                         <td data-label="Fuel filled (L)" className="num">{num(d.litres)}</td>
                         <td data-label="Fuel ₹" className="num">{num(d.rupees)}</td>
                         <td data-label="Fuel used (approx L)" className="num">{num(d.used)}</td>
@@ -179,13 +184,13 @@ function VehicleKmFuel() {
             {data.trips.length > 0 && (
               <>
                 <h2>Trips: {data.vehicle}</h2>
+                <p className="muted">{FUEL_RULE}</p>
                 <div className="table-wrap">
                   <table className="log km-trips">
                     <thead>
                       <tr><th>Date</th><th>Time</th><th>Name</th><th className="num">Opening km</th><th className="num">Closing km</th>
                         <th className="num">Km</th><th className="num">Opening fuel</th><th className="num">Refuels</th>
-                        <th className="num">Closing fuel</th><th className="num">Actual used (L)</th><th className="num">Expected (L)</th>
-                        <th className="num">Difference</th></tr>
+                        <th className="num">Closing fuel</th><th>Fuel on this trip</th></tr>
                     </thead>
                     <tbody>
                       {data.trips.map((t) => (
@@ -194,13 +199,16 @@ function VehicleKmFuel() {
                           <td data-label="Name">{t.person}</td>
                           <td data-label="Opening km" className="num">{num(t.opening_km)}</td>
                           <td data-label="Closing km" className="num">{num(t.closing_km)}</td>
-                          <td data-label="Km" className="num">{num(t.km)}</td>
+                          <td data-label="Km" className="num">{t.approx ? `≈${num(t.km)}` : num(t.km)}</td>
                           <td data-label="Opening fuel" className="num">{num(t.opening_fuel)}</td>
                           <td data-label="Refuels" className="num">{num(t.refuels)}</td>
                           <td data-label="Closing fuel" className="num">{num(t.closing_fuel)}</td>
-                          <td data-label="Actual used (L)" className="num">{num(t.actual)}</td>
-                          <td data-label="Expected (L)" className="num">{num(t.expected)}</td>
-                          <td data-label="Difference" className={`num ${t.over ? 'bad' : ''}`}>{difference(t)}</td>
+                          <td data-label="Fuel on this trip" className={`fuel-lines ${t.over ? 'bad' : ''}`}>
+                            {t.approx ? <div className="muted">approx km only (no meter readings)</div>
+                              : fuelLines({ openingKm: t.opening_km, closingKm: t.closing_km, openingFuel: t.opening_fuel,
+                                refuels: t.refuels, closingFuel: t.closing_fuel, expectedKmpl: data.vehicles[0]?.expected_kmpl })
+                                .map((line) => <div key={line}>{line}</div>)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -230,7 +238,7 @@ function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: str
       <table className="log">
         <thead>
           <tr><th>Type</th><th className="num">Total</th><th className="num">With a driver</th><th className="num">Given to teams</th>
-            <th className="num">On guest trips and demos</th><th className="num">Free</th><th className="num">Whole action plan</th></tr>
+            <th className="num">On guest trips and demos</th><th className="num">With staff (register)</th><th className="num">Free</th><th className="num">Whole action plan</th></tr>
         </thead>
         <tbody>
           {info.rows.map((r: any) => (
@@ -240,6 +248,7 @@ function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: str
               <td data-label="With a driver" className="num">{r.with_driver}</td>
               <td data-label="Given to teams" className="num">{r.teams}</td>
               <td data-label="On guest trips and demos" className="num">{r.guests}</td>
+              <td data-label="With staff (register)" className="num">{r.staff}</td>
               <td data-label="Free" className="num"><b className={r.free < 0 ? 'bad' : ''}>{r.free < 0 ? `Short by ${-r.free}` : r.free}</b></td>
               <td data-label="Whole action plan" className="num">{r.whole_plan}</td>
             </tr>
@@ -249,6 +258,7 @@ function Vehicles({ info, day, onDay }: { info: any; day: string; onDay: (d: str
       <p className="muted">
         Given to teams: vehicles in the Action Plan for teams present on this day{info.buses ? ` (plus ${info.buses} bus)` : ''}.
         On guest trips and demos: different cars entered on that day's arrivals, departures and demo sessions.
+        With staff: given out on the Vehicle Register and not returned by then.
       </p>
       <h3>Guest trips and demos on this day ({info.trips.length})</h3>
       {!info.trips.length && <p className="muted">None.</p>}

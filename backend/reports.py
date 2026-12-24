@@ -1,5 +1,6 @@
 """Summary, checks and reports. Every report is a title plus tables of columns, rows and a total row."""
 import datetime as dt
+from types import SimpleNamespace
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -247,6 +248,11 @@ def spend_by_department(d: Data):
     for x in d.within(d.expenses):
         groups[key(x.department)].append(x)
     rows, detail = [], []
+    # POs entered without expense lines are spending too (they count in Total spent) but have no department
+    bare = [e for e in d.within(d.entries) if e.kind == "PO" and not d.lines_of(e.id)]
+    if bare:
+        groups["(PO WITHOUT EXPENSE LINES)"] = [SimpleNamespace(department="(PO without expense lines)", category="(PO total)",
+                                                                amount=e.amount) for e in bare]
     for lines in sorted(groups.values(), key=lambda lines: -sum(x.amount for x in lines)):
         name = lines[0].department or "(not entered)"
         rows.append([name, len(lines), r2(sum(x.amount for x in lines))])
@@ -467,46 +473,40 @@ def checks(d: Data):
 
 
 def vehicle_km_fuel(d: Data):
-    """Km from the register readings and fuel from the fuel expenses, for the vehicles whose fuel is tracked;
-    fuel used on the trips against what the vehicle's expected average says it should have used."""
+    """The same figures as the Dashboard section "Vehicle km and fuel" (one calculation, fuel.all_figures)."""
     show = lambda v: "" if v is None else v
-    inside = lambda day: (not d.start or day >= d.start) and (not d.end or day <= d.end)
-    summary, days, periods, trips = [], [], [], []
-    for v in d.vehicles:
-        t = fuel.track(v, d.register, d.expenses)
-        if not t:
-            continue
-        mine = [x for x in t.days.items() if inside(x[0])]
-        run, litres, rupees = (round(sum(x[k] for _, x in mine), 2) for k in ("km", "litres", "rupees"))
-        legs = [g for g in t.legs if inside(g["trip"].date)]
-        c = fuel.compare(legs)
-        note = "rough average (needs two full tanks)" if t.rough else "fuel left not known yet" if t.fuel_left is None else ""
-        if c["over"]:
-            note = (note + "; " if note else "") + f"used {c['pct']}% more than expected"
-        summary.append([v.vehicle_no, v.model, run, litres, rupees, show(t.average),
-                        round(rupees / run, 2) if run else "", show(t.fuel_left), show(v.expected_kmpl),
-                        show(c["expected"]), show(c["actual"]), show(c["diff"]), note])
-        for day, x in mine:
-            days.append([day.isoformat(), v.vehicle_no, show(x["opening"]), show(x["closing"]), x["km"], x["litres"],
-                         x["rupees"], show(x["used"]), show(x["left"]), show(x.get("expected")), show(x.get("actual"))])
-        periods += [[v.vehicle_no, a.isoformat(), b.isoformat(), k, l, round(k / l, 2)]
-                    for a, b, k, l in t.periods if inside(b)]
-        for g in legs:
-            r = fuel.leg_row(g)
-            trips.append([r["date"], r["time"], v.vehicle_no, r["person"], show(r["opening_km"]), show(r["closing_km"]),
-                          r["km"], show(r["opening_fuel"]), r["refuels"], show(r["closing_fuel"]), show(r["actual"]),
-                          show(r["expected"]), show(r["diff"]), "more than 15% over" if r["over"] else ""])
+    found, _ = fuel.all_figures(d.vehicles, d.register, d.expenses, d.start, d.end)
+    summary, days, trips, periods = [], [], [], []
+    for f in found:
+        r, no = f["row"], f["row"]["vehicle_no"]
+        c = r["compare"]
+        summary.append([no, r["model"], r["km"], r["approx_km"] or "", r["litres"], r["rupees"], show(r["average"]),
+                        show(r["per_km"]), show(r["fuel_left"]), show(r["expected_kmpl"]), show(r["expected_all"]),
+                        show(c["actual"]), show(c["diff"]), r["note"]])
+        for day, x in f["days"].items():
+            days.append([day.isoformat(), no, show(x["opening"]), show(x["closing"]), x["km"], x["approx_km"] or "",
+                         x["litres"], x["rupees"], show(x["used"]), show(x["left"]), show(x["expected"]), show(x["actual"])])
+        for g in f["legs"]:
+            t = fuel.leg_row(g)
+            trips.append([t["date"], t["time"], no, t["person"], show(t["opening_km"]), show(t["closing_km"]),
+                          f"≈{t['km']:g}" if t["approx"] else t["km"], show(t["opening_fuel"]), t["refuels"] or "",
+                          show(t["closing_fuel"]), show(t["actual"]), show(t["expected"]), show(t["diff"]),
+                          "more than 15% over" if t["over"] else "approx km (no readings)" if t["approx"] else ""])
+        inside = lambda day: (not d.start or day >= d.start) and (not d.end or day <= d.end)
+        periods += [[no, a.isoformat(), b.isoformat(), k, l, round(k / l, 2)]
+                    for a, b, k, l in (f["track"].periods if f["track"] else []) if inside(b)]
     days.sort(key=lambda r: (r[0], r[1]))
     trips.sort(key=lambda r: (r[0], r[1], r[2]))
-    return [table("Vehicles", ["Vehicle no.", "Model", "Km run", "Fuel filled (L)", "Fuel ₹", "Average km/L (approx)",
-                               "₹ per km", "Fuel left now (approx L)", "Expected km/L", "Expected fuel (L)",
-                               "Actual fuel used (approx L)", "Difference (L)", "Note"], summary, total_of(summary, [2, 3, 4])),
-            table("By day", ["Date", "Vehicle no.", "Opening km", "Closing km", "Km run", "Fuel filled (L)", "Fuel ₹",
-                             "Fuel used (approx L)", "Fuel left (approx L)", "Expected fuel (L)", "Actual fuel used (approx L)"],
-                  days, total_of(days, [4, 5, 6])),
+    return [table("Vehicles", ["Vehicle no.", "Model", "Km run", "Approx km (no readings)", "Fuel filled (L)", "Fuel ₹",
+                               "Average km/L (approx, all time)", "₹ per km", "Fuel left now (approx L)", "Expected km/L",
+                               "Expected fuel (L)", "Actual fuel used (approx L)", "Difference (L)", "Note"],
+                  summary, total_of(summary, [2, 4, 5])),
+            table("By day", ["Date", "Vehicle no.", "Opening km", "Closing km", "Km run", "Approx km", "Fuel filled (L)",
+                             "Fuel ₹", "Fuel used (approx L)", "Fuel left (approx L)", "Expected fuel (L)",
+                             "Actual fuel used (approx L)"], days, total_of(days, [4, 6, 7])),
             table("Trips", ["Date", "Time", "Vehicle no.", "Name", "Opening km", "Closing km", "Km run", "Opening fuel (L)",
                             "Refuels (L)", "Closing fuel (L)", "Actual used (approx L)", "Expected (L)", "Difference (L)", "Note"],
-                  trips, total_of(trips, [6])),
+                  trips),
             table("Average by reading", ["Vehicle no.", "From", "To", "Km", "Fuel used (approx L)",
                                          "Km per litre (approx)"], periods)]
 
@@ -553,13 +553,16 @@ def vehicle_day(d: Data, day):
     trips = sorted((t for t in d.trips if t.date == day and t.status != "Cancelled"), key=_trip_when)
     demos = [x for x in d.demos if x.date == day and x.status != "Cancelled"]
     on_trip = {t.vehicle_id for t in [*trips, *demos] if t.vehicle_id}
+    # given to staff on the Vehicle Register and not returned by then (as on the Vehicle Status screen)
+    with_staff = {r.vehicle_id for r in d.register if r.date <= day and r.time_in is None} - on_trip
     rows = []
     for wheels, label, field in (("4W", "4 Wheelers", "four_wh"), ("2W", "2 Wheelers", "two_wh")):
         own = [v for v in d.vehicles if v.wheels == wheels]
         teams = sum(getattr(p, field) for p in active)
         guests = sum(1 for v in own if v.id in on_trip)
+        staff = sum(1 for v in own if v.id in with_staff)
         rows.append({"type": label, "total": len(own), "with_driver": sum(1 for v in own if v.driver_id),
-                     "teams": teams, "guests": guests, "free": len(own) - teams - guests,
+                     "teams": teams, "guests": guests, "staff": staff, "free": len(own) - teams - guests - staff,
                      "whole_plan": sum(getattr(p, field) for p in d.plans)})
     listed = [(t.time, t.direction, t.guest_name, t) for t in trips]
     listed += [(x.pickup_time or x.start_time, "Demo", x.location, x) for x in demos]

@@ -10,6 +10,7 @@ import EntryHistory from './EntryHistory'
 import GroupedExpenses from './GroupedExpenses'
 import MakePO from './MakePO'
 import TripExpenses from './TripExpenses'
+import { FUEL_RULE, fuelFigures, fuelLines } from './fuelSummary'
 import MessageDialog, { DemoMessages } from './MessageDialog'
 import Modal from './Modal'
 import RecordForm from './RecordForm'
@@ -307,7 +308,7 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                   </span>
                 </th>
               ))}
-              {isRegister && <><th className="num">Fuel filled (L)</th><th className="num">Expenses ₹</th><th className="num">Used / expected (L)</th></>}
+              {isRegister && <><th className="num">Fuel filled (L)</th><th className="num">Expenses ₹</th><th>Fuel on this trip</th></>}
               {isExpense && (
                 <th>
                   <span className="headcell">PO
@@ -357,13 +358,21 @@ export default function DataTable({ screen, onChanged, sub, view: forcedView, on
                       ) : ''}
                     </td>
                   ))}
-                  {isRegister && (
-                    <td data-label="Used / expected (L)" className={`num ${tripTotals[row.id]?.over ? 'bad' : ''}`}
-                      title={tripTotals[row.id]?.over ? 'More than 15% over the expected fuel' : undefined}>
-                      {tripTotals[row.id]?.actual != null
-                        ? `${tripTotals[row.id].actual}${tripTotals[row.id].expected != null ? ` / ${tripTotals[row.id].expected}` : ''}` : ''}
-                    </td>
-                  )}
+                  {isRegister && (() => {
+                    // Expected needs only the km and the vehicle's expected km/L; fuel used needs the opening and closing fuel.
+                    const t = tripTotals[row.id]
+                    const vehicle = vehicles.find((v) => v.id === row.vehicle_id)
+                    const trip = { openingKm: row.opening_km, closingKm: row.closing_km, openingFuel: row.opening_fuel,
+                      refuels: t?.litres ?? 0, closingFuel: row.closing_fuel, expectedKmpl: vehicle?.expected_kmpl }
+                    const lines = fuelLines(trip)
+                    const over = lines.length > 0 && fuelFigures(trip).over
+                    return (
+                      <td data-label="Fuel on this trip" className={`fuel-lines ${over ? 'bad' : ''}`}
+                        title={lines.length ? FUEL_RULE : undefined}>
+                        {lines.map((line) => <div key={line}>{line}</div>)}
+                      </td>
+                    )
+                  })()}
                   <td className="row-actions">
                     {isTrip && <button onClick={() => setMessage(row)}>Message</button>}
                     {isDemo && (

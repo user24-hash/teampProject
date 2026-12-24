@@ -100,3 +100,18 @@ def test_a_mark_still_counts_after_the_driver_is_made_inactive(client):
     client.put(f"/api/drivers/{driver['id']}", json={"name": "A", "active": False})
     info = dashboard(client)["attendance"]
     assert info["counts"]["Present"] == 1 and info["total"] == 1
+
+
+def test_audit_vehicles_out_on_the_register_are_not_free_and_departments_add_up(client):
+    import datetime as dt
+    today = dt.date.today().isoformat()
+    bike = client.post("/api/vehicles", json={"vehicle_no": "MH21ZZ0001", "wheels": "2W"}).json()
+    client.post("/api/vehicles", json={"vehicle_no": "MH21ZZ0002", "wheels": "2W"})
+    client.post("/api/vehicle-register", json={"date": today, "person_name": "Out", "vehicle_id": bike["id"], "time_out": "09:00"})
+    two = next(r for r in client.get("/api/summary").json()["vehicle_day"]["rows"] if r["type"] == "2 Wheelers")
+    assert (two["total"], two["staff"], two["free"]) == (2, 1, 1)
+    client.post("/api/expenses", json={"date": "2026-12-01", "category": "Parking", "amount": 100})
+    client.post("/api/money-entries", json={"date": "2026-12-01", "kind": "PO", "amount": 500})  # a PO with no lines
+    rows = client.get("/api/reports/spend-by-department").json()["tables"][0]
+    assert rows["rows"] == [["(PO without expense lines)", 1, 500], ["(not entered)", 1, 100]]
+    assert rows["total"][2] == client.get("/api/summary").json()["money"]["spent"] == 600

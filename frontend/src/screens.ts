@@ -88,7 +88,6 @@ export const SCREENS = {
       { name: 'approx_km', label: 'Km run', type: 'number', total: true, form: false },
       { name: 'time_out', label: 'Taken time', type: 'time' },
       { name: 'time_in', label: 'Return time', type: 'time' },
-      { name: 'vehicle_status', label: 'Vehicle status', suggest: true },
       { name: 'remarks', label: 'Remarks' },
     ],
   } satisfies Screen,

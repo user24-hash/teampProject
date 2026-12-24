@@ -161,10 +161,12 @@ def test_messages_hindi_and_english(app):
                  "12345", "मेहमान: 2"]:
         expect(guest).to_have_value(re.compile(re.escape(part)))
     expect(driver).to_have_value(re.compile("9000000009"))
+    expect(driver).to_have_value(re.compile("👤 ड्राइवर: Driver A"))  # the driver's own name (and number) too
     app.page.get_by_role("button", name="English").click()
     expect(guest).to_have_value(re.compile("Pranaam Meera Ji"))
     expect(guest).to_have_value(re.compile(r"Sunday,? 20 December 2026, 4:30 PM"))
     expect(driver).to_have_value(re.compile("Please reach the pick-up point"))
+    expect(driver).to_have_value(re.compile("👤 Driver: Driver A"))
     guest.fill("edited text")
     app.page.get_by_role("button", name="Copy").first.click()
     expect(app.page.get_by_text("Copied")).to_be_visible()
@@ -182,6 +184,7 @@ def test_message_says_what_is_missing(app):
     app.row("No Details").get_by_role("button", name="Message").click()
     expect(app.page.locator("dialog .notice")).to_contain_text("date, time, car, driver")
     expect(message_boxes(app)[0]).to_have_value(re.compile("जल्द बताया जाएगा"))
+    expect(message_boxes(app)[1]).not_to_have_value(re.compile("ड्राइवर:"))  # no driver yet: no driver line
 
 
 def test_message_opens_after_saving_a_trip_with_a_car(app):

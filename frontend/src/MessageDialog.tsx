@@ -57,7 +57,7 @@ export default function MessageDialog({ trip, vehicle, driver, onClose }:
       <div className="two">
         {/* key: switching language starts the boxes again from the new wording */}
         <MessageBox key={'g' + lang} title="To guest" initial={guestMessage(trip, vehicle, driver, lang)} phone={trip.guest_phone} />
-        <MessageBox key={'d' + lang} title="To driver" initial={driverMessage(trip, vehicle, lang)} phone={driver?.phone} />
+        <MessageBox key={'d' + lang} title="To driver" initial={driverMessage(trip, vehicle, driver, lang)} phone={driver?.phone} />
       </div>
       <p className="muted">You can edit the text before copying. The app does not send anything by itself.</p>
     </Modal>

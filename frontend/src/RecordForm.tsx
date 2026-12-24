@@ -7,6 +7,7 @@ import Modal from './Modal'
 import TimeBox from './TimeBox'
 import { Field, SCREENS, Screen } from './screens'
 import VehiclePicker from './VehiclePicker'
+import { FUEL_RULE, fuelLines } from './fuelSummary'
 
 const FUEL = ['Diesel', 'Petrol', 'CNG'] // headers that can have "Tank filled to full"
 
@@ -127,20 +128,24 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
   const filledIn = (v: unknown) => v !== '' && v !== null && v !== undefined
   const back = filledIn(values.closing_km) || filledIn(values.time_in)
   // Used against expected, as soon as the closing readings are typed.
-  const comparison = askFuel && [values.opening_km, values.closing_km, values.opening_fuel, values.closing_fuel].every(filledIn)
-    && Number(values.closing_km) >= Number(values.opening_km) ? (() => {
-      const run = Math.round((Number(values.closing_km) - Number(values.opening_km)) * 10) / 10
-      const used = Math.round((Number(values.opening_fuel) + refuels - Number(values.closing_fuel)) * 100) / 100
-      const expected = expectedKmpl ? Math.round((run / expectedKmpl) * 100) / 100 : null
-      const diff = expected === null ? null : Math.round((used - expected) * 100) / 100
-      const pct = expected ? Math.round((100 * (diff as number)) / expected) : null
-      return { run, used, expected, diff, pct, over: expected !== null && used > expected * 1.15 }
-    })() : null
-  const comparisonText = comparison && `${comparison.run} km · used ${comparison.used} L (opening ${values.opening_fuel}`
-    + `${refuels ? ` + refuels ${refuels}` : ''} − closing ${values.closing_fuel})`
-    + (comparison.expected === null ? ' · no expected average set'
-      : ` · expected ${comparison.expected} L (${expectedKmpl} km/L) · ${(comparison.diff as number) >= 0 ? '+' : ''}${comparison.diff} L`
-        + ` (${(comparison.pct as number) >= 0 ? '+' : ''}${comparison.pct}%)`)
+  // Km run, and fuel used against expected. Without the fuel readings: only the expected fuel for those km.
+  const kmRead = [values.opening_km, values.closing_km].every(filledIn) && Number(values.closing_km) >= Number(values.opening_km)
+  const fuelRead = askFuel && [values.opening_fuel, values.closing_fuel].every(filledIn)
+  const comparison = kmRead && (fuelRead || expectedKmpl) ? (() => {
+    const run = Math.round((Number(values.closing_km) - Number(values.opening_km)) * 10) / 10
+    const used = fuelRead ? Math.round((Number(values.opening_fuel) + refuels - Number(values.closing_fuel)) * 100) / 100 : null
+    const expected = expectedKmpl ? Math.round((run / expectedKmpl) * 100) / 100 : null
+    const diff = used === null || expected === null ? null : Math.round((used - expected) * 100) / 100
+    const pct = diff !== null && expected ? Math.round((100 * diff) / expected) : null
+    return { run, used, expected, diff, pct, over: diff !== null && (used as number) > (expected as number) * 1.15 }
+  })() : null
+  // The same lines, for the box under the form and the message before saving.
+  const comparisonLines = comparison ? fuelLines({
+    openingKm: Number(values.opening_km), closingKm: Number(values.closing_km),
+    openingFuel: fuelRead ? Number(values.opening_fuel) : null, refuels, closingFuel: fuelRead ? Number(values.closing_fuel) : null,
+    expectedKmpl,
+  }) : []
+  const comparisonText = comparisonLines.join('\n')
   const usualDriver = (vehicleId: unknown) => allVehicles.find((v) => String(v.id) === String(vehicleId))?.driver_id ?? ''
 
   const unitOf = (name: unknown) => categories.find((c) => c.name === name)?.unit ?? ''
@@ -209,7 +214,7 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
       `This fuel bill of ${listedNo?.vehicle_no} is not linked to a trip.\n`
       + 'Its fuel will count at the start of the day, before that day\'s trips.\n\nSave it anyway?')) return
     if (screen.endpoint === 'vehicle-register' && comparison && filledIn(values.time_in) && !row?.time_in
-      && !window.confirm(`Fuel on this trip: ${comparisonText}.${comparison.over ? '\nThat is more than 15% over the expected fuel.' : ''}`
+      && !window.confirm(`This trip:\n${comparisonText}${comparison.over ? '\n\nMore than 15% over the expected fuel.' : ''}`
         + '\n\nSave and mark the vehicle returned?')) return
     setSaving(true)
     setError('')
@@ -386,9 +391,12 @@ export default function RecordForm({ screen, row, note, rows, vehicles, drivers,
           </fieldset>
         )}
         {comparison && (
-          <p className={`fuel-compare ${comparison.over ? 'bad' : ''}`}>
-            <b>Fuel on this trip:</b> {comparisonText}{comparison.over ? ' — more than 15% over the expected fuel.' : ''}
-          </p>
+          <div className={`fuel-compare ${comparison.over ? 'bad' : ''}`}>
+            <b>This trip</b>
+            {comparisonLines.map((line) => <div key={line}>{line}</div>)}
+            {comparison.over && <div><b>More than 15% over the expected fuel.</b></div>}
+            <small className="muted">{FUEL_RULE}</small>
+          </div>
         )}
         {error && <p className="error">{error}</p>}
         <div className="actions">

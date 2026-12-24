@@ -89,16 +89,19 @@ export function guestMessage(trip: Row, vehicle: Row | undefined, driver: Row | 
   ])
 }
 
-export function driverMessage(trip: Row, vehicle: Row | undefined, lang: Lang): string {
+export function driverMessage(trip: Row, vehicle: Row | undefined, driver: Row | undefined, lang: Lang): string {
   const { arrival, place, when, travel } = parts(trip, lang)
   const car = vehicle?.vehicle_no ?? '—'
+  // the driver's own name and number, so the message can be forwarded as it is (left out when no driver is set)
+  const who = driver ? driver.name + (driver.phone ? ` – ${driver.phone}` : '') : ''
   if (lang === 'hi') {
     return tidy([
       ...head('hi'), `🚗 मेहमान ${arrival ? 'पिक-अप' : 'ड्रॉप'} – ${when}`, '',
       `👥 मेहमान: ${trip.guest_name}${trip.guest_count > 1 ? ` (${trip.guest_count} मेहमान)` : ''}`,
       trip.guest_phone ? `📞 मेहमान का नंबर: ${trip.guest_phone}` : null, travel,
       trip.ticket_no ? `🎫 टिकट: ${trip.ticket_no}` : null,
-      `📍 ${arrival ? 'पिक-अप' : 'ड्रॉप'} स्थान: ${place || 'जल्द बताया जाएगा'}`, `🚗 गाड़ी: ${car}`, '',
+      `📍 ${arrival ? 'पिक-अप' : 'ड्रॉप'} स्थान: ${place || 'जल्द बताया जाएगा'}`, `🚗 गाड़ी: ${car}`,
+      who ? `👤 ड्राइवर: ${who}` : null, '',
       arrival ? 'कृपया आगमन से 30 मिनट पहले पिक-अप स्थान पर पहुँचें और मेहमान के नाम का बोर्ड साथ रखें।' : 'कृपया मेहमान से निकलने का समय पक्का करें और ठहरने के स्थान पर समय से पहले पहुँचें।',
       trip.remarks ? `नोट: ${trip.remarks}` : null, '', ...foot('hi'),
     ])
@@ -108,7 +111,8 @@ export function driverMessage(trip: Row, vehicle: Row | undefined, lang: Lang): 
     `👥 Guest: ${trip.guest_name}${trip.guest_count > 1 ? ` (${trip.guest_count} guests)` : ''}`,
     trip.guest_phone ? `📞 Guest contact: ${trip.guest_phone}` : null, travel,
     trip.ticket_no ? `🎫 Ticket: ${trip.ticket_no}` : null,
-    `📍 ${arrival ? 'Pick up at' : 'Drop at'}: ${place || 'to be confirmed'}`, `🚗 Car: ${car}`, '',
+    `📍 ${arrival ? 'Pick up at' : 'Drop at'}: ${place || 'to be confirmed'}`, `🚗 Car: ${car}`,
+    who ? `👤 Driver: ${who}` : null, '',
     arrival ? 'Please reach the pick-up point 30 minutes before arrival and keep the guest name board ready.' : 'Please confirm the pick-up time with the guest and reach the stay early.',
     trip.remarks ? `Note: ${trip.remarks}` : null, '', ...foot('en'),
   ])
